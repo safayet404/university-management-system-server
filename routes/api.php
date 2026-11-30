@@ -5,6 +5,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Middleware\ReadOnlyDemo;
 use App\Http\Middleware\RequirePasswordChange;
 use App\Http\Controllers\RoleController;
+use App\Http\Controllers\RoutineController;
 use App\Http\Controllers\PermissionController;
 use App\Http\Controllers\ActivityLogController;
 use App\Http\Controllers\UserController;
@@ -73,6 +74,7 @@ Route::middleware(['auth:sanctum', ReadOnlyDemo::class, RequirePasswordChange::c
         Route::get('/daily-attendance', [SchoolPortalController::class, 'dailyAttendance'])->middleware('permission:attendance.own');
         Route::get('/exam-results',     [SchoolPortalController::class, 'examResults'])->middleware('permission:grades.own');
         Route::get('/exam-results/{examId}/report-card', [SchoolPortalController::class, 'reportCard'])->middleware('permission:grades.own');
+        Route::get('/routine',          [RoutineController::class, 'student'])->middleware('permission:grades.own');
     });
 
     // Faculty self-service portal: the caller's own courses and schedule
@@ -276,6 +278,14 @@ Route::middleware(['auth:sanctum', ReadOnlyDemo::class, RequirePasswordChange::c
         Route::put('/{id}',    [SubjectController::class, 'update'])->middleware('permission:classes.manage');
         Route::delete('/{id}', [SubjectController::class, 'destroy'])->middleware('permission:classes.manage');
     });
+
+    // Class routine (schools): bell schedule, section routines, teacher routines
+    Route::get('/class-periods',               [RoutineController::class, 'periods'])->middleware('permission:classes.read');
+    Route::put('/class-periods',               [RoutineController::class, 'savePeriods'])->middleware('permission:classes.manage');
+    Route::get('/student-groups/{id}/routine', [RoutineController::class, 'show'])->middleware('permission:classes.read');
+    Route::put('/student-groups/{id}/routine', [RoutineController::class, 'save'])->middleware('permission:classes.manage');
+    Route::get('/routines/teachers/{facultyId}', [RoutineController::class, 'teacher'])->middleware('permission:classes.manage');
+    Route::get('/me/teaching-routine',         [RoutineController::class, 'mine'])->middleware('permission:attendance.read');
 
     // Year-end promotion of school classes
     Route::get('/promotions',           [PromotionController::class, 'preview'])->middleware('permission:classes.manage');

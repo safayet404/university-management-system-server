@@ -11,7 +11,9 @@ use App\Models\FacultyProfile;
 use App\Models\FeeInvoice;
 use App\Models\FeePayment;
 use App\Models\GroupMember;
+use App\Models\ClassPeriod;
 use App\Models\GroupSubject;
+use App\Models\RoutineSlot;
 use App\Models\StudentGroup;
 use App\Models\StudentProfile;
 use App\Models\Subject;
@@ -72,6 +74,9 @@ class SchoolDemoSeeder extends Seeder
             $this->fees($group);
         }
         $this->exams($groups);
+        if (Institution::isSchool()) {
+            $this->routines($groups);
+        }
 
         $this->command?->info('✅ SchoolDemoSeeder: ' . count($groups) . ' ' . (Institution::isSchool() ? 'sections' : 'batches') . ' with attendance, exams and fees');
     }
@@ -167,6 +172,42 @@ class SchoolDemoSeeder extends Seeder
     }
 
     /** Daily attendance from the start of last month to today (no Fridays), most students present. */
+    /**
+     * A bell schedule (six periods and a tiffin break) and a weekly routine for
+     * each section, without putting any teacher in two classes at once.
+     */
+    private function routines(array $groups): void
+    {
+        if (ClassPeriod::count() === 0) {
+            $times = [['1st period', '08:00', '08:40'], ['2nd period', '08:40', '09:20'], ['3rd period', '09:20', '10:00'],
+                ['Tiffin break', '10:00', '10:20', true], ['4th period', '10:20', '11:00'], ['5th period', '11:00', '11:40'], ['6th period', '11:40', '12:20']];
+            foreach ($times as $i => $t) {
+                ClassPeriod::create(['name' => $t[0], 'start_time' => "{$t[1]}:00", 'end_time' => "{$t[2]}:00", 'is_break' => $t[3] ?? false, 'sort_order' => $i]);
+            }
+        }
+
+        $periods = ClassPeriod::where('is_break', false)->orderBy('start_time')->get();
+        $busy = [];
+        foreach (['saturday', 'sunday', 'monday', 'tuesday', 'wednesday', 'thursday'] as $d => $day) {
+            foreach ($periods as $p => $period) {
+                foreach ($groups as $k => $group) {
+                    $subjects = $group->groupSubjects()->with('subject')->get()->filter(fn ($gs) => ! $gs->subject?->is_optional)->values();
+                    $n = $subjects->count();
+                    for ($try = 0; $try < $n; $try++) {
+                        $gs = $subjects[($d + $p * 2 + $k + $try) % $n];
+                        if ($gs->faculty_profile_id && isset($busy["{$day}-{$period->id}-{$gs->faculty_profile_id}"])) continue;
+                        $busy["{$day}-{$period->id}-{$gs->faculty_profile_id}"] = true;
+                        RoutineSlot::create([
+                            'student_group_id' => $group->id, 'class_period_id' => $period->id, 'day' => $day,
+                            'subject_id' => $gs->subject_id, 'faculty_profile_id' => $gs->faculty_profile_id, 'room' => (string) (101 + $k),
+                        ]);
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
     private function attendance(StudentGroup $group): void
     {
         $members = $group->activeMembers()->pluck('student_profile_id');

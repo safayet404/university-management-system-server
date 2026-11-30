@@ -37,6 +37,15 @@ class SchoolDemoSeederTest extends TestCase
         $this->assertCount(3, $groups);
         $this->assertTrue(collect($groups)->firstWhere('display_name', 'Class 6 – A (Morning)')['is_class_teacher']);
 
+        // Bell schedule and routines, with no teacher in two classes at once
+        $mine = $this->getJson('/api/me/teaching-routine')->assertOk()->json('data');
+        $this->assertNotEmpty($mine['slots']);
+        $clashes = \App\Models\RoutineSlot::whereNotNull('faculty_profile_id')->get()
+            ->groupBy(fn ($s) => "{$s->day}-{$s->class_period_id}-{$s->faculty_profile_id}")->filter(fn ($g) => $g->count() > 1);
+        $this->assertCount(0, $clashes);
+        Sanctum::actingAs(User::where('email', 'student@unicore.edu')->first());
+        $this->assertSame(36, count($this->getJson('/api/me/student/routine')->assertOk()->json('data.0.slots')));
+
         // Running it again changes nothing
         $invoices = FeeInvoice::count();
         $this->seed(SchoolDemoSeeder::class);
