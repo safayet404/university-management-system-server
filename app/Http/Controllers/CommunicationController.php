@@ -31,6 +31,7 @@ class CommunicationController extends Controller
         }
 
         $users = User::with('roles')
+            ->whereNotNull('email')
             ->where(fn ($w) => $w->where('name', 'like', "%{$q}%")->orWhere('email', 'like', "%{$q}%"))
             ->limit(8)->get()
             ->map(fn ($u) => [

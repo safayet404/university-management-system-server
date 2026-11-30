@@ -31,6 +31,7 @@ use App\Http\Controllers\SchoolPortalController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\StudentPortalController;
 use App\Http\Controllers\StudentGroupController;
+use App\Http\Controllers\StudentImportController;
 use App\Http\Controllers\SubjectController;
 use App\Http\Controllers\TermExamController;
 
@@ -255,6 +256,10 @@ Route::middleware(['auth:sanctum', ReadOnlyDemo::class, RequirePasswordChange::c
         Route::patch('/{id}/members/{memberId}', [StudentGroupController::class, 'updateMember'])->middleware('permission:classes.manage');
         Route::delete('/{id}/members/{memberId}', [StudentGroupController::class, 'removeMember'])->middleware('permission:classes.manage');
         Route::put('/{id}/subjects',            [StudentGroupController::class, 'syncSubjects'])->middleware('permission:classes.manage');
+        // Bulk student import from Excel / CSV (also needs students.create)
+        Route::get('/{id}/import/template',     [StudentImportController::class, 'template'])->middleware('permission:classes.manage');
+        Route::post('/{id}/import/preview',     [StudentImportController::class, 'preview'])->middleware('permission:classes.manage');
+        Route::post('/{id}/import',             [StudentImportController::class, 'import'])->middleware('permission:classes.manage');
         // Daily attendance (class teacher; see take-group-attendance gate)
         Route::get('/{id}/attendance',          [GroupAttendanceController::class, 'sheet'])->middleware('permission:attendance.create');
         Route::put('/{id}/attendance',          [GroupAttendanceController::class, 'save'])->middleware('permission:attendance.create');

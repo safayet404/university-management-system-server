@@ -73,7 +73,8 @@ class StudentController extends Controller
         $data = $request->validate([
             // User fields
             'name'          => 'required|string|max:255',
-            'email'         => 'required|email|unique:users,email',
+            // School and coaching students may have no email; they sign in with their student ID
+            'email'         => [Rule::requiredIf(Institution::isUniversity()), 'nullable', 'email', 'unique:users,email'],
             'phone'         => 'nullable|string|max:20',
             'gender'        => 'nullable|in:male,female,other',
             'date_of_birth' => 'nullable|date',
@@ -105,7 +106,7 @@ class StudentController extends Controller
             // Create user account
             $user = User::create([
                 'name'          => $request->name,
-                'email'         => $request->email,
+                'email'         => $request->email ?: null,
                 'phone'         => $request->phone,
                 'gender'        => $request->gender,
                 'date_of_birth' => $request->date_of_birth,
@@ -147,7 +148,7 @@ class StudentController extends Controller
 
         $data = $request->validate([
             'name'           => 'sometimes|string|max:255',
-            'email'          => 'sometimes|email|unique:users,email,' . $student->user_id,
+            'email'          => ['sometimes', Rule::requiredIf(Institution::isUniversity()), 'nullable', 'email', 'unique:users,email,' . $student->user_id],
             'phone'          => 'nullable|string|max:20',
             'gender'         => 'nullable|in:male,female,other',
             'date_of_birth'  => 'nullable|date',
@@ -169,7 +170,9 @@ class StudentController extends Controller
 
         DB::transaction(function () use ($request, $data, $student) {
             // Update user
-            $student->user->update($request->only(['name', 'email', 'phone', 'gender', 'date_of_birth']));
+            $userData = $request->only(['name', 'email', 'phone', 'gender', 'date_of_birth']);
+            if (array_key_exists('email', $userData)) $userData['email'] = $userData['email'] ?: null;
+            $student->user->update($userData);
 
             // Update profile
             // Only validated profile fields; never user_id, student_id or other keys from the request
