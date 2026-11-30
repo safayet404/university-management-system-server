@@ -10,6 +10,7 @@ use App\Http\Controllers\ActivityLogController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\ProgramController;
+use App\Http\Controllers\PromotionController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\FacultyController;
 use App\Http\Controllers\CommunicationController;
@@ -275,6 +276,11 @@ Route::middleware(['auth:sanctum', ReadOnlyDemo::class, RequirePasswordChange::c
         Route::put('/{id}',    [SubjectController::class, 'update'])->middleware('permission:classes.manage');
         Route::delete('/{id}', [SubjectController::class, 'destroy'])->middleware('permission:classes.manage');
     });
+
+    // Year-end promotion of school classes
+    Route::get('/promotions',           [PromotionController::class, 'preview'])->middleware('permission:classes.manage');
+    Route::post('/promotions',          [PromotionController::class, 'promote'])->middleware('permission:classes.manage');
+    Route::post('/promotions/sections', [PromotionController::class, 'prepareSections'])->middleware('permission:classes.manage');
 
     // Term exams (school) and model tests (coaching): marks, results, report cards
     Route::prefix('term-exams')->group(function () {
