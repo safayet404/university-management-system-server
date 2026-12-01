@@ -67,7 +67,7 @@ class PdfDocument
             // Keep the sizes the views set (mPDF shrinks wide tables by default)
             'shrink_tables_to_fit' => 1,
         ]);
-        $mpdf->SetTitle(config('app.name'));
+        $mpdf->SetTitle(\App\Support\Institution::name());
         $mpdf->WriteHTML($html);
 
         return $mpdf->Output('', 'S');

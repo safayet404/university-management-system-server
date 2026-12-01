@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class AttendanceRecord extends Model
 {
+    use \App\Models\Concerns\BelongsToInstitution;
     protected $fillable = [
         'attendance_session_id', 'student_profile_id', 'status', 'remarks',
     ];

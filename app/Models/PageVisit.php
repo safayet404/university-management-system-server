@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class PageVisit extends Model
 {
+    use \App\Models\Concerns\BelongsToInstitution;
     protected $fillable = [
         'user_id', 'module', 'section', 'action',
         'url', 'method', 'description',

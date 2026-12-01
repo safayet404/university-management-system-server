@@ -17,8 +17,9 @@ class SchoolDemoSeederTest extends TestCase
 
     public function test_school_demo_gives_the_demo_accounts_a_full_record(): void
     {
-        config(['app.institution_type' => 'school']);
+        $this->useInstitutionType('school');
         $this->seed();
+        $this->useSeededDemo();
 
         $this->assertSame(3, StudentGroup::where('kind', 'section')->count());
         $this->assertSame(2, TermExam::where('status', 'published')->count());
@@ -57,8 +58,9 @@ class SchoolDemoSeederTest extends TestCase
 
     public function test_coaching_demo_has_batches_model_tests_and_fees(): void
     {
-        config(['app.institution_type' => 'coaching']);
+        $this->useInstitutionType('coaching');
         $this->seed();
+        $this->useSeededDemo();
 
         $this->assertSame(3, StudentGroup::where('kind', 'batch')->count());
 
@@ -71,5 +73,11 @@ class SchoolDemoSeederTest extends TestCase
 
         Sanctum::actingAs(User::where('email', 'admin@unicore.edu')->first());
         $this->assertGreaterThan(0, $this->getJson('/api/fees/monthly')->assertOk()->json('data.totals.collected'));
+    }
+
+    /** The seeder fills its own demo institution */
+    private function useSeededDemo(): void
+    {
+        \App\Support\Institution::set(\App\Models\Institution::where('slug', 'demo')->firstOrFail());
     }
 }

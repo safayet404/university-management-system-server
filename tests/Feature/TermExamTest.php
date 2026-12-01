@@ -33,7 +33,7 @@ class TermExamTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['app.institution_type' => 'school']);
+        $this->useInstitutionType('school');
         $this->seed(RolesPermissionsSeeder::class);
         $this->seed(SchoolStructureSeeder::class);
 
@@ -282,7 +282,7 @@ class TermExamTest extends TestCase
 
     public function test_coaching_model_tests_belong_to_a_batch_and_rank_by_total_marks(): void
     {
-        config(['app.institution_type' => 'coaching']);
+        $this->useInstitutionType('coaching');
         $teacher = $this->teacher();
         $batch = StudentGroup::create(['kind' => 'batch', 'name' => 'HSC Physics – Evening', 'academic_year' => '2026']);
         $physics = Subject::create(['name' => 'Physics', 'code' => 'B-PHY', 'full_marks' => 100, 'pass_marks' => 40]);

@@ -25,7 +25,7 @@ class StudentImportTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['app.institution_type' => 'school']);
+        $this->useInstitutionType('school');
         $this->seed(RolesPermissionsSeeder::class);
         $this->seed(SchoolStructureSeeder::class);
         Sanctum::actingAs(User::factory()->create()->assignRole('admin'));
@@ -205,7 +205,7 @@ class StudentImportTest extends TestCase
         $this->postJson('/api/students', ['name' => 'No Mail', 'student_id' => 'NM-1'])->assertCreated();
         $this->assertNull(User::where('student_id', 'NM-1')->value('email'));
 
-        config(['app.institution_type' => 'university']);
+        $this->useInstitutionType('university');
         $this->postJson('/api/students', ['name' => 'Uni', 'student_id' => 'U-1', 'department_id' => null])->assertJsonValidationErrors('email');
     }
 }

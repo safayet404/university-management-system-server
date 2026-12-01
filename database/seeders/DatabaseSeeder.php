@@ -2,41 +2,73 @@
 
 namespace Database\Seeders;
 
+use App\Models\Institution as InstitutionModel;
+use App\Support\Institution;
+use App\Support\InstitutionSetup;
 use Illuminate\Database\Seeder;
 
+/**
+ * Demo data. Makes one demo institution per type in SEED_INSTITUTION_TYPES
+ * (comma-separated; default INSTITUTION_TYPE) and fills each one:
+ *   SEED_INSTITUTION_TYPES=university,school,coaching php artisan db:seed --force
+ * With one type, the institution is named APP_NAME and has the code
+ * INSTITUTION_SLUG (default "demo"); with several, "demo-<type>".
+ */
 class DatabaseSeeder extends Seeder
 {
+    private const NAMES = ['university' => 'Shikkhaloy University', 'school' => 'Green Valley School', 'coaching' => 'Pathshala Coaching Centre'];
+
     public function run(): void
     {
         if (app()->isProduction() && config('app.seed_password') === 'password') {
             throw new \RuntimeException('Refusing to seed production with the default password. Set SEED_USER_PASSWORD.');
         }
 
+        $types = array_values(array_intersect(
+            array_map('trim', explode(',', (string) env('SEED_INSTITUTION_TYPES', config('app.institution_type')))),
+            Institution::TYPES
+        )) ?: ['university'];
+
+        foreach ($types as $type) {
+            $single      = count($types) === 1;
+            $institution = InstitutionModel::firstOrCreate(
+                ['slug' => $single ? (env('INSTITUTION_SLUG') ?: 'demo') : "demo-{$type}"],
+                ['name' => $single ? config('app.name') : self::NAMES[$type], 'type' => $type, 'is_demo' => ! empty(config('app.demo_roles'))]
+            );
+            InstitutionSetup::provision($institution);
+            $this->command?->info("🏫 {$institution->name} ({$type}, code: {$institution->slug})");
+
+            Institution::run($institution, fn () => $this->seedInstitution());
+        }
+    }
+
+    private function seedInstitution(): void
+    {
         $this->call([
-            RolesPermissionsSeeder::class,  // 1. roles first
-            AdminSeeder::class,             // 2. admin users
-            UserSeeder::class,              // 3. other users
-            DepartmentSeeder::class,        // 4. departments
-            ProgramSeeder::class,           // 5. programs (needs departments)
-            StudentSeeder::class,           // 6. students (needs dept/program)
-            FacultySeeder::class,           // 7. faculty (needs dept)
-            CourseSeeder::class,            // 8. courses (needs dept/faculty) ← MISSING
-            EnrollmentSeeder::class,        // 9. enrollments (needs students/courses)
-            AttendanceSeeder::class,        // 10. attendance (needs enrollments) ← was too early
-            ExamSeeder::class,              // 11. exams (needs courses/enrollments)
-            GradeSeeder::class,             // 12. grades (needs exams/enrollments)
-            FeeSeeder::class,               // 13. fees (needs students)
-            AdmissionSeeder::class,         // 14. admissions (needs dept/programs)
-            LibrarySeeder::class,           // 15. library
-            TimetableSeeder::class,         // 16. timetable (needs courses/faculty)
-            NotificationSeeder::class,      // 17. notifications (needs users)
+            AdminSeeder::class,             // 1. admin users
+            UserSeeder::class,              // 2. other users
+            DepartmentSeeder::class,        // 3. departments
+            ProgramSeeder::class,           // 4. programs (needs departments)
+            StudentSeeder::class,           // 5. students (needs dept/program)
+            FacultySeeder::class,           // 6. faculty (needs dept)
+            CourseSeeder::class,            // 7. courses (needs dept/faculty)
+            EnrollmentSeeder::class,        // 8. enrollments (needs students/courses)
+            AttendanceSeeder::class,        // 9. attendance (needs enrollments)
+            ExamSeeder::class,              // 10. exams (needs courses/enrollments)
+            GradeSeeder::class,             // 11. grades (needs exams/enrollments)
+            FeeSeeder::class,               // 12. fees (needs students)
+            AdmissionSeeder::class,         // 13. admissions (needs dept/programs)
+            LibrarySeeder::class,           // 14. library
+            TimetableSeeder::class,         // 15. timetable (needs courses/faculty)
+            NotificationSeeder::class,      // 16. notifications (needs users)
             SettingsSeeder::class,
-            DemoAccountsSeeder::class,      // 18. full records for the demo student/faculty
+            DemoAccountsSeeder::class,      // 17. full records for the demo student/faculty
         ]);
 
-        // Schools and coaching centres also get class levels and subjects
-        if (! \App\Support\Institution::isUniversity()) {
-            $this->call([SchoolStructureSeeder::class, SchoolDemoSeeder::class]);
+        // Schools and coaching centres also get a full year of class data
+        // (class levels and subjects came with InstitutionSetup::provision)
+        if (! Institution::isUniversity()) {
+            $this->call([SchoolDemoSeeder::class]);
         }
     }
 }

@@ -13,12 +13,18 @@ class RoleController extends Controller
 {
     use LogsPageVisit;
 
+    /** The current institution's roles (each institution has its own) */
+    private static function roles()
+    {
+        return Role::where('team_id', \App\Support\Institution::id());
+    }
+
     // ── GET /api/roles ────────────────────────────────────────
     public function index(Request $request)
     {
         self::logVisit('roles', 'list', 'visited', 'Visited roles list');
 
-        $roles = Role::with('permissions')
+        $roles = self::roles()->with('permissions')
             ->orderBy('name')
             ->get()
             ->map(fn($role) => [
@@ -48,7 +54,7 @@ class RoleController extends Controller
     // ── PUT /api/roles/{id} ───────────────────────────────────
     public function update(Request $request, $id)
     {
-        $role = Role::findOrFail($id);
+        $role = self::roles()->findOrFail($id);
 
         $request->validate(['name' => 'required|string|unique:roles,name,' . $id . '|max:100']);
 
@@ -68,7 +74,7 @@ class RoleController extends Controller
     // ── DELETE /api/roles/{id} ────────────────────────────────
     public function destroy($id)
     {
-        $role = Role::findOrFail($id);
+        $role = self::roles()->findOrFail($id);
 
         if (in_array($role->name, ['super-admin', 'admin'])) {
             return response()->json(['success' => false, 'message' => 'Cannot delete system roles.'], 422);
@@ -90,7 +96,7 @@ class RoleController extends Controller
     // ── GET /api/roles/{id}/permissions ───────────────────────
     public function permissions($id)
     {
-        $role        = Role::with('permissions')->findOrFail($id);
+        $role        = self::roles()->with('permissions')->findOrFail($id);
         $allPerms    = Permission::orderBy('name')->get();
 
         // Group permissions by module
@@ -125,7 +131,7 @@ class RoleController extends Controller
     {
         $request->validate(['permissions' => 'required|array']);
 
-        $role    = Role::findOrFail($id);
+        $role    = self::roles()->findOrFail($id);
         $old     = $role->permissions->pluck('name')->toArray();
 
         $granted = collect($request->permissions)
@@ -163,7 +169,7 @@ class RoleController extends Controller
     {
         $request->validate(['name' => 'required|string|unique:roles,name|max:100']);
 
-        $original = Role::with('permissions')->findOrFail($id);
+        $original = self::roles()->with('permissions')->findOrFail($id);
         abort_unless(auth()->user()->canGrant($original->permissions->pluck('name')), 403, 'You cannot copy a role with permissions you do not have.');
         $clone    = Role::create(['name' => strtolower($request->name), 'guard_name' => 'web']);
         $clone->syncPermissions($original->permissions->pluck('name')->toArray());
@@ -176,7 +182,7 @@ class RoleController extends Controller
     // ── GET /api/roles/{id}/history ───────────────────────────
     public function history(Request $request, $id)
     {
-        $role = Role::findOrFail($id);
+        $role = self::roles()->findOrFail($id);
 
         $history = \App\Models\PageVisit::with('user')
             ->where('model_type', Role::class)

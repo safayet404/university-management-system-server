@@ -8,6 +8,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
 
 class AttendanceSession extends Model
 {
+    use \App\Models\Concerns\BelongsToInstitution;
     use LogsActivity;
 
     protected $fillable = [

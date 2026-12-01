@@ -200,7 +200,7 @@ class GroupFeeController extends Controller
 
         $invoice = $payment->invoice;
         $pdf = PdfDocument::make('fees.receipt', [
-            'institution' => config('app.name'),
+            'institution' => \App\Support\Institution::name(),
             'payment'     => $payment,
             'invoice'     => $invoice,
             'student'     => $payment->student,

@@ -124,7 +124,7 @@ class ExamResults
     public static function reportCards(TermExam $exam, StudentGroup $group, Collection $students)
     {
         return PdfDocument::make('exams.report-card', [
-            'institution'  => config('app.name'),
+            'institution'  => \App\Support\Institution::name(),
             'exam'         => $exam,
             'group'        => $group,
             'mode'         => self::mode($exam),

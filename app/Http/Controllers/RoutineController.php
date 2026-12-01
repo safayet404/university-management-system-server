@@ -11,7 +11,6 @@ use App\Models\StudentGroup;
 use App\Traits\LogsPageVisit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -87,7 +86,7 @@ class RoutineController extends Controller
                 'group' => 'school', 'value' => json_encode($days), 'type' => 'json',
                 'label' => 'School days', 'description' => 'Days that appear in class routines', 'is_public' => false,
             ]);
-            Cache::forget('setting:' . self::DAYS_KEY);
+            \App\Models\Setting::forget(self::DAYS_KEY);
             RoutineSlot::whereNotIn('day', $days)->delete();
         });
 

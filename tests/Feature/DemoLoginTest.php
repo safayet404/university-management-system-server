@@ -16,6 +16,7 @@ class DemoLoginTest extends TestCase
         parent::setUp();
         $this->seed(RolesPermissionsSeeder::class);
         config(['app.demo_roles' => ['admin', 'student']]);
+        $this->institution->update(['is_demo' => true]);
 
         User::factory()->create(['email' => 'admin@unicore.edu', 'status' => 'active'])->assignRole('admin');
         User::factory()->create(['email' => 'boss@unicore.edu', 'status' => 'active'])->assignRole('super-admin');
@@ -68,7 +69,17 @@ class DemoLoginTest extends TestCase
         config(['app.demo_roles' => []]);
 
         $this->getJson('/api/auth/demo-roles')->assertJsonPath('data', []);
-        $this->postJson('/api/auth/demo-login', ['role' => 'admin'])->assertUnprocessable();
+        $this->postJson('/api/auth/demo-login', ['role' => 'admin'])->assertNotFound();
+    }
+
+    public function test_demo_sign_in_needs_an_institution_marked_as_demo(): void
+    {
+        // A real institution on the same deployment never offers password-less access
+        $this->institution->update(['is_demo' => false]);
+
+        $this->getJson('/api/auth/demo-roles')->assertJsonPath('data', []);
+        $this->getJson('/api/app-config')->assertJsonPath('data.demo_roles', []);
+        $this->postJson('/api/auth/demo-login', ['role' => 'admin'])->assertNotFound();
     }
 
     public function test_password_login_keeps_full_access(): void

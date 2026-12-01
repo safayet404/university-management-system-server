@@ -9,6 +9,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
 
 class Enrollment extends Model
 {
+    use \App\Models\Concerns\BelongsToInstitution;
     use SoftDeletes, LogsActivity;
 
     protected $fillable = [

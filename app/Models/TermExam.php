@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 /** A school term exam (per class) or a coaching model test (per batch). */
 class TermExam extends Model
 {
+    use \App\Models\Concerns\BelongsToInstitution;
     public const KINDS = ['half_yearly', 'annual', 'pre_test', 'test', 'class_test', 'model_test', 'weekly_test', 'monthly_test'];
 
     protected $fillable = [

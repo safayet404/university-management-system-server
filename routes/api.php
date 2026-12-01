@@ -4,6 +4,9 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Middleware\ReadOnlyDemo;
 use App\Http\Middleware\RequirePasswordChange;
+use App\Http\Middleware\UseUserInstitution;
+use App\Http\Middleware\EnsurePlatformAdmin;
+use App\Http\Controllers\PlatformController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\RoutineController;
 use App\Http\Controllers\PermissionController;
@@ -52,7 +55,7 @@ Route::prefix('auth')->group(function () {
     });
 });
 
-Route::middleware(['auth:sanctum', ReadOnlyDemo::class, RequirePasswordChange::class])->group(function () {
+Route::middleware(['auth:sanctum', UseUserInstitution::class, ReadOnlyDemo::class, RequirePasswordChange::class])->group(function () {
 
     Route::prefix('auth')->group(function () {
         Route::post('/logout',         [AuthController::class, 'logout']);
@@ -349,10 +352,7 @@ Route::middleware(['auth:sanctum', ReadOnlyDemo::class, RequirePasswordChange::c
 
     Route::prefix('permissions')->group(function () {
         Route::get('/',        [PermissionController::class, 'index'])->middleware('permission:permissions.read');
-        Route::post('/',       [PermissionController::class, 'store'])->middleware('permission:permissions.create');
-        Route::put('/{id}',    [PermissionController::class, 'update'])->middleware('permission:permissions.edit');
-        Route::delete('/{id}', [PermissionController::class, 'destroy'])->middleware('permission:permissions.delete');
-        Route::post('/bulk',   [PermissionController::class, 'bulkCreate'])->middleware('permission:permissions.create');
+        // The permission list is shared by every institution: only the platform changes it (/platform/permissions)
     });
 
     Route::prefix('activity-logs')->group(function () {
@@ -379,3 +379,19 @@ Route::middleware(['auth:sanctum', ReadOnlyDemo::class, RequirePasswordChange::c
     });
     Route::get('/public-settings', [SettingsController::class, 'publicSettings']);
 });
+
+// ── Platform admin: every institution on this deployment ─────────
+Route::middleware(['auth:sanctum', UseUserInstitution::class, RequirePasswordChange::class, EnsurePlatformAdmin::class])
+    ->prefix('platform')->group(function () {
+        Route::get('/overview',                         [PlatformController::class, 'overview']);
+        Route::get('/institutions',                     [PlatformController::class, 'index']);
+        Route::post('/institutions',                    [PlatformController::class, 'store']);
+        Route::get('/institutions/{institution}',       [PlatformController::class, 'show']);
+        Route::put('/institutions/{institution}',       [PlatformController::class, 'update']);
+        Route::post('/institutions/{institution}/admin-password', [PlatformController::class, 'resetAdminPassword']);
+
+        Route::post('/permissions',        [PermissionController::class, 'store']);
+        Route::put('/permissions/{id}',    [PermissionController::class, 'update']);
+        Route::delete('/permissions/{id}', [PermissionController::class, 'destroy']);
+        Route::post('/permissions/bulk',   [PermissionController::class, 'bulkCreate']);
+    });

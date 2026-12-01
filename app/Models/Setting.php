@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Cache;
 
 class Setting extends Model
 {
+    use \App\Models\Concerns\BelongsToInstitution;
     protected $fillable = ['group', 'key', 'value', 'type', 'label', 'description', 'is_public'];
 
     protected $casts = ['is_public' => 'boolean'];
@@ -14,7 +15,7 @@ class Setting extends Model
     // Get a setting value by key
     public static function get(string $key, mixed $default = null): mixed
     {
-        $setting = Cache::remember("setting:{$key}", 3600, fn() => static::where('key', $key)->first());
+        $setting = Cache::remember(static::cacheKey($key), 3600, fn() => static::where('key', $key)->first());
         if (!$setting) return $default;
         return static::castValue($setting->value, $setting->type);
     }
@@ -23,7 +24,18 @@ class Setting extends Model
     public static function set(string $key, mixed $value): void
     {
         static::where('key', $key)->update(['value' => $value]);
-        Cache::forget("setting:{$key}");
+        static::forget($key);
+    }
+
+    /** Drop the cached value after changing a setting of the current institution */
+    public static function forget(string $key): void
+    {
+        Cache::forget(static::cacheKey($key));
+    }
+
+    private static function cacheKey(string $key): string
+    {
+        return 'setting:' . (\App\Support\Institution::id() ?? 0) . ':' . $key;
     }
 
     // Get all settings for a group as key=>value

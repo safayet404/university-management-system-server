@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 /** One period of the school's bell schedule (a shift's own, or every shift's). */
 class ClassPeriod extends Model
 {
+    use \App\Models\Concerns\BelongsToInstitution;
     protected $fillable = ['name', 'shift', 'start_time', 'end_time', 'is_break', 'sort_order'];
 
     protected $casts = ['is_break' => 'boolean'];

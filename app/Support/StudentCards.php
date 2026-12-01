@@ -109,7 +109,7 @@ class StudentCards
     private static function common(): array
     {
         return [
-            'institution'  => config('app.name'),
+            'institution'  => \App\Support\Institution::name(),
             'address'      => Setting::get('university_address'),
             'phone'        => Setting::get('university_phone'),
             'generated_at' => now()->locale(app()->getLocale())->translatedFormat('d M Y'),

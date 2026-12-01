@@ -329,7 +329,7 @@ class UserController extends Controller
                 'total_faculty'  => User::role('faculty')->count(),
                 'today_activity' => \App\Models\PageVisit::whereDate('created_at', today())->count(),
                 'new_this_month' => User::whereMonth('created_at', now()->month)->count(),
-                'by_role'        => \Spatie\Permission\Models\Role::get()->map(fn($r) => [
+                'by_role'        => \Spatie\Permission\Models\Role::where('team_id', \App\Support\Institution::id())->get()->map(fn($r) => [
                     'role'  => $r->name,
                     'count' => $r->users()->count(),
                 ]),

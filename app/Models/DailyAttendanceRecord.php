@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class DailyAttendanceRecord extends Model
 {
+    use \App\Models\Concerns\BelongsToInstitution;
     public const STATUSES = ['present', 'absent', 'late', 'leave'];
 
     protected $fillable = ['daily_attendance_id', 'student_profile_id', 'status', 'remarks'];

@@ -59,7 +59,7 @@ class PasswordResetTest extends TestCase
         $mail  = (new ResetPassword($token))->toMail($this->user);
 
         $this->assertSame('Reset your ' . config('app.name') . ' password', $mail->subject);
-        $this->assertSame('https://unicore.example/reset-password?token=' . $token . '&email=nadia%40example.com', $mail->actionUrl);
+        $this->assertSame('https://unicore.example/reset-password?token=' . $token . '&email=nadia%40example.com&institution=test', $mail->actionUrl);
     }
 
     public function test_a_valid_token_resets_the_password_and_signs_out_everywhere(): void

@@ -23,6 +23,7 @@
 - [Database Schema](#database-schema)
 - [Docker Deployment](#docker-deployment)
 - [Default Credentials](#default-credentials)
+- [Institutions and the platform admin](#institutions-and-the-platform-admin)
 
 ---
 
@@ -258,7 +259,19 @@ All of them get the password from `SEED_USER_PASSWORD`. Locally it defaults to `
 
 ### Read-only demo
 
-Set `DEMO_ROLES` (e.g. `admin,faculty,student,accountant,librarian,admission-officer`) to show one-click demo buttons on the login page. A demo session signs in as the first seeded account of that role without a password and is **read-only**: every non-GET request returns 403, so visitors can explore everything but cannot change data. `super-admin` is never offered, and an empty `DEMO_ROLES` turns the demo off.
+Set `DEMO_ROLES` (e.g. `admin,faculty,student,accountant,librarian,admission-officer`) to show one-click demo buttons on the login page of institutions marked as demos. A demo session signs in as the first seeded account of that role without a password and is **read-only**: every non-GET request returns 403, so visitors can explore everything but cannot change data. `super-admin` is never offered, an empty `DEMO_ROLES` turns the demo off, and an institution that is not marked as a demo never offers it.
+
+## Institutions and the platform admin
+
+One deployment serves many universities, schools and coaching centres. Each institution has a **type** (university, school or coaching, fixed when it is created) and a **code** (e.g. `green-valley`) that its people enter on the sign-in page, or open directly with `/login?institution=green-valley`. Every row of data belongs to one institution (`institution_id`), and an institution only ever sees and changes its own rows; roles are per institution (Spatie permission teams), the permission list is shared.
+
+A **platform admin** belongs to no institution. They sign in with their email (no code needed), see every institution at `/platform`, create new ones (with the standard roles, settings and, for schools and coaching centres, class levels and subjects, plus a first admin account with a temporary password), edit or suspend them, and give an institution's admin a new temporary password. Create one from the command line:
+
+```bash
+php artisan platform:admin you@example.com --name="Your Name"
+```
+
+With a single institution the sign-in page needs no code, so an existing one-institution deployment keeps working as before. The migration `2026_12_02_000001_make_the_app_multi_institution` moves an existing database into one institution named `APP_NAME` (or `INSTITUTION_NAME`) with the type `INSTITUTION_TYPE`.
 
 ---
 

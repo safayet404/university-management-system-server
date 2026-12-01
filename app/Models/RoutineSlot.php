@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 /** What a section has in one period on one day. */
 class RoutineSlot extends Model
 {
+    use \App\Models\Concerns\BelongsToInstitution;
     protected $fillable = ['student_group_id', 'class_period_id', 'day', 'subject_id', 'faculty_profile_id', 'room'];
 
     public function group()   { return $this->belongsTo(StudentGroup::class, 'student_group_id'); }

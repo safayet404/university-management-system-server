@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class GroupMember extends Model
 {
+    use \App\Models\Concerns\BelongsToInstitution;
     protected $fillable = ['student_group_id', 'student_profile_id', 'roll_number', 'optional_subject_id', 'monthly_discount', 'discount_note', 'status', 'joined_on', 'left_on'];
 
     protected $casts = ['joined_on' => 'date', 'left_on' => 'date', 'monthly_discount' => 'decimal:2'];

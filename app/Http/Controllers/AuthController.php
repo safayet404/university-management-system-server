@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Institution as InstitutionModel;
 use App\Models\User;
 use App\Traits\LogsPageVisit;
 use Illuminate\Http\Request;
@@ -20,23 +21,47 @@ class AuthController extends Controller
     use LogsPageVisit;
 
     // ── POST /api/auth/login ──────────────────────────────────
-    // Supports login by: email, employee_id, or student_id
+    // Supports login by: email, employee_id, or student_id, inside the
+    // institution named by its code ("institution" field or X-Institution
+    // header). Platform admins sign in by email, with or without a code.
     public function login(Request $request)
     {
         $request->validate([
-            'login'    => 'required_without:email|string|nullable',
-            'email'    => 'required_without:login|string|nullable',
-            'password' => 'required|string',
+            'login'       => 'required_without:email|string|nullable',
+            'email'       => 'required_without:login|string|nullable',
+            'password'    => 'required|string',
+            'institution' => 'nullable|string|max:100',
         ]);
 
         $identifier = $request->login ?? $request->email;
 
-        // Find user by email, employee_id, or student_id
-        $user = User::with('roles.permissions')
-            ->where('email', $identifier)
-            ->orWhere('employee_id', $identifier)
-            ->orWhere('student_id', $identifier)
-            ->first();
+        // A platform admin, whatever institution the sign-in page shows
+        $user = User::withoutGlobalScope(\App\Models\Scopes\InstitutionScope::class)
+            ->whereNull('institution_id')->where('is_platform_admin', true)
+            ->where('email', $identifier)->first();
+        if ($user && ! Hash::check($request->password, $user->password)) {
+            $user = null;
+        }
+
+        if (! $user) {
+            $institution = $this->guestInstitution($request);
+            if (! $institution) {
+                throw ValidationException::withMessages([
+                    'institution' => [$this->institutionCode($request) ? 'No institution has this code.' : 'Enter your institution code.'],
+                ]);
+            }
+            if (! $institution->isActive()) {
+                return $this->suspended();
+            }
+            Institution::set($institution);
+
+            // Find user by email, employee_id, or student_id
+            $user = User::with('roles.permissions')
+                ->where(fn ($q) => $q->where('email', $identifier)
+                    ->orWhere('employee_id', $identifier)
+                    ->orWhere('student_id', $identifier))
+                ->first();
+        }
 
         if (!$user || !Hash::check($request->password, $user->password)) {
             throw ValidationException::withMessages([
@@ -70,27 +95,41 @@ class AuthController extends Controller
     }
 
     // ── GET /api/app-config ───────────────────────────────────
-    // Public facts the frontend needs before sign-in
-    public function appConfig()
+    // Public facts the sign-in page needs: which institution it is for
+    // (?institution=code or X-Institution header, or the only one there is)
+    public function appConfig(Request $request)
     {
+        $institution = $this->guestInstitution($request);
+        $active      = (bool) $institution?->isActive();
+
         return response()->json(['success' => true, 'data' => [
-            'name'             => config('app.name'),
-            'institution_type' => Institution::type(),
-            'demo_roles'       => config('app.demo_roles'),
+            'platform_name'       => config('app.platform_name'),
+            'name'                => $institution?->name ?? config('app.platform_name'),
+            'institution_type'    => $institution?->type,
+            'institution'         => $institution?->publicInfo(),
+            'suspended'           => $institution && ! $active,
+            'needs_institution'   => ! $institution,
+            'unknown_institution' => ! $institution && (bool) $this->institutionCode($request),
+            'demo_roles'          => $active ? $this->demoRolesFor($institution) : [],
         ]]);
     }
 
     // ── GET /api/auth/demo-roles ──────────────────────────────
-    public function demoRoles()
+    public function demoRoles(Request $request)
     {
-        return response()->json(['success' => true, 'data' => config('app.demo_roles')]);
+        return response()->json(['success' => true, 'data' => $this->demoRolesFor($this->guestInstitution($request))]);
     }
 
     // ── POST /api/auth/demo-login ─────────────────────────────
-    // Password-less, read-only session for visitors trying the demo
+    // Password-less, read-only session for visitors trying the demo.
+    // Only institutions marked as demos allow it.
     public function demoLogin(Request $request)
     {
-        $request->validate(['role' => ['required', 'string', Rule::in(array_diff(config('app.demo_roles'), ['super-admin']))]]);
+        $institution = $this->guestInstitution($request);
+        abort_unless($institution?->is_demo && $institution->isActive() && $this->demoRolesFor($institution), 404, 'No demo account for this role.');
+        Institution::set($institution);
+
+        $request->validate(['role' => ['required', 'string', Rule::in($this->demoRolesFor($institution))]]);
 
         $user = User::role($request->role)->where('status', 'active')->orderBy('id')
             ->with('roles.permissions')->first();
@@ -113,9 +152,12 @@ class AuthController extends Controller
     // used to discover which emails are registered
     public function forgotPassword(Request $request)
     {
-        $request->validate(['email' => 'required|email']);
+        $request->validate(['email' => 'required|email', 'institution' => 'nullable|string|max:100']);
 
-        PasswordBroker::sendResetLink($request->only('email'));
+        $institution = $this->guestInstitution($request);
+        if ($institution?->isActive()) {
+            Institution::run($institution, fn () => PasswordBroker::sendResetLink($request->only('email')));
+        }
 
         return response()->json([
             'success' => true,
@@ -130,7 +172,14 @@ class AuthController extends Controller
             'token'    => 'required|string',
             'email'    => 'required|email',
             'password' => ['required', 'string', 'confirmed', PasswordPolicy::rule()],
+            'institution' => 'nullable|string|max:100',
         ]);
+
+        $institution = $this->guestInstitution($request);
+        if (! $institution?->isActive()) {
+            return response()->json(['success' => false, 'message' => 'This reset link is invalid or has expired. Please request a new one.'], 422);
+        }
+        Institution::set($institution);
 
         $status = PasswordBroker::reset(
             $request->only('email', 'password', 'password_confirmation', 'token'),
@@ -229,7 +278,41 @@ class AuthController extends Controller
         return response()->json(['success' => true, 'avatar_url' => $user->avatar_url]);
     }
 
-    // ── Helper ────────────────────────────────────────────────
+    // ── Helpers ───────────────────────────────────────────────
+
+    /** The institution code a guest request names, if any */
+    private function institutionCode(Request $request): string
+    {
+        return strtolower(trim((string) ($request->input('institution') ?: $request->header('X-Institution'))));
+    }
+
+    /**
+     * The institution a sign-in page works for: the one its code names, or,
+     * when no code is given and there is only one institution, that one
+     */
+    private function guestInstitution(Request $request): ?InstitutionModel
+    {
+        if ($code = $this->institutionCode($request)) {
+            return InstitutionModel::where('slug', $code)->first();
+        }
+
+        return InstitutionModel::count() === 1 ? InstitutionModel::first() : null;
+    }
+
+    private function demoRolesFor(?InstitutionModel $institution): array
+    {
+        return $institution?->is_demo ? array_values(array_diff(config('app.demo_roles'), ['super-admin'])) : [];
+    }
+
+    private function suspended()
+    {
+        return response()->json([
+            'success' => false,
+            'code'    => 'institution_suspended',
+            'message' => 'This institution\'s account is suspended. Please contact the platform team.',
+        ], 403);
+    }
+
     private function formatUser(User $user): array
     {
         return [
@@ -250,6 +333,8 @@ class AuthController extends Controller
             'last_login_ip' => $user->last_login_ip,
             'is_online'     => $user->is_online,
             'must_change_password' => (bool) $user->must_change_password,
+            'is_platform_admin' => (bool) $user->is_platform_admin,
+            'institution'   => $user->institution?->publicInfo(),
             'roles'         => $user->getRoleNames(),
             'permissions'   => $user->getAllPermissions()->pluck('name'),
         ];

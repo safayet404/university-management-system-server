@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 /** When one subject of a term exam is sat. */
 class ExamSchedule extends Model
 {
+    use \App\Models\Concerns\BelongsToInstitution;
     protected $fillable = ['term_exam_id', 'subject_id', 'exam_date', 'start_time', 'end_time'];
 
     protected $casts = ['exam_date' => 'date'];

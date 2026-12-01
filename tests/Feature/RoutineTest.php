@@ -32,7 +32,7 @@ class RoutineTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['app.institution_type' => 'school']);
+        $this->useInstitutionType('school');
         $this->seed(RolesPermissionsSeeder::class);
         $this->seed(SchoolStructureSeeder::class);
         $this->admin = User::factory()->create()->assignRole('admin');

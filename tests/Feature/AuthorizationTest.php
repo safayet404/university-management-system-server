@@ -53,7 +53,7 @@ class AuthorizationTest extends TestCase
     {
         $unguarded = collect(Route::getRoutes()->getRoutes())
             ->filter(fn ($route) => in_array('auth:sanctum', $route->gatherMiddleware()))
-            ->reject(fn ($route) => collect($route->gatherMiddleware())->contains(fn ($m) => str_starts_with($m, 'permission:')))
+            ->reject(fn ($route) => collect($route->gatherMiddleware())->contains(fn ($m) => str_starts_with($m, 'permission:') || $m === \App\Http\Middleware\EnsurePlatformAdmin::class))
             ->map(fn ($route) => $route->methods()[0] . ' ' . $route->uri())
             ->reject(fn ($key) => in_array($key, self::OPEN_ROUTES))
             ->values()

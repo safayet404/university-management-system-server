@@ -20,7 +20,7 @@ class SchoolStructureTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['app.institution_type' => 'school']);
+        $this->useInstitutionType('school');
         $this->seed(RolesPermissionsSeeder::class);
         $this->seed(SchoolStructureSeeder::class);
         Sanctum::actingAs(User::factory()->create()->assignRole('admin'));
@@ -76,7 +76,7 @@ class SchoolStructureTest extends TestCase
         $payload = ['name' => 'Ayesha', 'email' => 'ayesha@example.com', 'student_id' => 'SCH-001'];
         $this->postJson('/api/students', $payload)->assertCreated();
 
-        config(['app.institution_type' => 'university']);
+        $this->useInstitutionType('university');
         $this->postJson('/api/students', ['email' => 'other@example.com', 'student_id' => 'UNI-001'] + $payload)
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['department_id', 'program_id']);

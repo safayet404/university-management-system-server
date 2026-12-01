@@ -9,6 +9,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
 
 class FeeInvoice extends Model
 {
+    use \App\Models\Concerns\BelongsToInstitution;
     use SoftDeletes, LogsActivity;
     protected $fillable = ['invoice_number', 'student_profile_id', 'fee_structure_id', 'student_group_id', 'billing_month', 'fee_type', 'description', 'amount', 'discount', 'fine', 'paid_amount', 'semester', 'academic_year', 'due_date', 'status', 'remarks'];
     protected $casts = ['amount' => 'decimal:2', 'discount' => 'decimal:2', 'fine' => 'decimal:2', 'paid_amount' => 'decimal:2', 'due_date' => 'date'];

@@ -100,7 +100,7 @@ class EnrollmentTest extends TestCase
 
         // Simulate another request inserting the same enrollment after our duplicate check passed
         Enrollment::creating(function () use ($payload) {
-            Enrollment::withoutEvents(fn () => Enrollment::create($payload + ['status' => 'pending']));
+            Enrollment::withoutEvents(fn () => Enrollment::forceCreate($payload + ['status' => 'pending', 'institution_id' => $this->institution->id]));
         });
 
         $this->postJson('/api/enrollments', $payload)
