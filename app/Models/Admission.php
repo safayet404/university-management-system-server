@@ -18,7 +18,7 @@ class Admission extends Model
         'nid_number', 'present_address', 'permanent_address',
         'ssc_board', 'ssc_year', 'ssc_gpa',
         'hsc_board', 'hsc_year', 'hsc_gpa', 'hsc_group',
-        'program_id', 'department_id', 'semester', 'academic_year', 'quota',
+        'program_id', 'department_id', 'semester', 'academic_year', 'quota', 'class_level_id',
         'father_name', 'father_occupation', 'father_phone',
         'mother_name', 'mother_occupation', 'guardian_phone', 'guardian_email', 'family_income',
         'status', 'remarks', 'rejection_reason', 'merit_score',
@@ -44,6 +44,11 @@ class Admission extends Model
     public function getFullNameAttribute(): string
     {
         return trim("{$this->first_name} {$this->last_name}");
+    }
+
+    public function classLevel()
+    {
+        return $this->belongsTo(ClassLevel::class);
     }
 
     public function program()        { return $this->belongsTo(Program::class); }

@@ -156,6 +156,9 @@ return [
     // The product's own name, shown where no institution is chosen yet
     'platform_name' => env('PLATFORM_NAME', 'Shikkhaloy'),
 
+    // Days an institution can still sign in after its paid date (with auto-suspend on)
+    'subscription_grace_days' => (int) env('SUBSCRIPTION_GRACE_DAYS', 7),
+
     // Personal emails written from inside the system (CommunicationController)
     'mail_daily_limit_per_user' => (int) env('MAIL_DAILY_LIMIT_PER_USER', 20),
     // Comma-separated recipient domains; empty allows any domain

@@ -120,6 +120,9 @@ class StudentCards
     private static function photo(GroupMember $member): ?string
     {
         $path = $member->student?->user?->avatar;
+        if ($media = MediaStore::fromReference($path)) {
+            return $media->dataUri();
+        }
         if (! $path || ! config('app.avatar_uploads')) {
             return null;
         }

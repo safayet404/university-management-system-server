@@ -97,6 +97,12 @@ class InstitutionSetup
 
             // Settings
             'settings.read', 'settings.edit',
+
+            // Notice board
+            'notices.manage',
+
+            // Income and expenses
+            'accounts.read', 'accounts.manage',
     ];
 
     public static function provision(InstitutionModel $institution): void
@@ -192,6 +198,7 @@ class InstitutionSetup
             'students.read',
             'reports.read', 'reports.generate', 'reports.export',
             'notifications.read',
+            'accounts.read', 'accounts.manage',
         ]);
 
         // Admission Officer

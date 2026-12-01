@@ -35,7 +35,7 @@ class UseUserInstitution
             return response()->json([
                 'success' => false,
                 'code'    => 'institution_suspended',
-                'message' => 'This institution\'s account is suspended. Please contact the platform team.',
+                'message' => $institution?->lockReason() ?? 'You do not have permission.',
             ], 403);
         }
 

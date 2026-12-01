@@ -7,7 +7,6 @@ use App\Models\User;
 use App\Traits\LogsPageVisit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use App\Support\Institution;
 use App\Support\PasswordPolicy;
@@ -51,7 +50,7 @@ class AuthController extends Controller
                 ]);
             }
             if (! $institution->isActive()) {
-                return $this->suspended();
+                return $this->suspended($institution);
             }
             Institution::set($institution);
 
@@ -114,6 +113,7 @@ class AuthController extends Controller
             'institution_type'    => $institution?->type,
             'institution'         => $institution?->publicInfo(),
             'suspended'           => $institution && ! $active,
+            'lock_reason'         => $institution?->lockReason(),
             'needs_institution'   => ! $institution,
             'unknown_institution' => ! $institution && (bool) $this->institutionCode($request),
             'demo_roles'          => $active ? $this->demoRolesFor($institution) : [],
@@ -273,13 +273,9 @@ class AuthController extends Controller
     // ── POST /api/auth/avatar ─────────────────────────────────
     public function uploadAvatar(Request $request)
     {
-        abort_unless(config('app.avatar_uploads'), 503, 'Avatar uploads are disabled on this deployment.');
-
-        $request->validate(['avatar' => 'required|image|mimes:jpg,jpeg,png|max:2048']);
+        $request->validate(['avatar' => 'required|image|mimes:jpg,jpeg,png,webp|max:4096']);
+        \App\Support\MediaStore::setAvatar($request->user(), $request->file('avatar'));
         $user = $request->user();
-        if ($user->avatar) Storage::disk('public')->delete($user->avatar);
-        $path = $request->file('avatar')->store('avatars', 'public');
-        $user->update(['avatar' => $path]);
         self::logVisit('auth', 'profile', 'avatar-updated', "Avatar updated");
         return response()->json(['success' => true, 'avatar_url' => $user->avatar_url]);
     }
@@ -310,12 +306,12 @@ class AuthController extends Controller
         return $institution?->is_demo ? array_values(array_diff(config('app.demo_roles'), ['super-admin'])) : [];
     }
 
-    private function suspended()
+    private function suspended(InstitutionModel $institution)
     {
         return response()->json([
             'success' => false,
             'code'    => 'institution_suspended',
-            'message' => 'This institution\'s account is suspended. Please contact the platform team.',
+            'message' => $institution->lockReason(),
         ], 403);
     }
 
@@ -353,6 +349,8 @@ class AuthController extends Controller
             'must_change_password' => (bool) $user->must_change_password,
             'is_platform_admin' => (bool) $user->is_platform_admin,
             'institution'   => $user->institution?->publicInfo(),
+            // For the institution's admins: when the next payment to the platform is due
+            'subscription'  => $user->institution && $user->hasAnyRole(['super-admin', 'admin']) ? $user->institution->subscriptionInfo() : null,
             'roles'         => $user->getRoleNames(),
             // A guardian's children, to choose whose portal to see
             'children'      => $user->institution_id && $user->hasRole('guardian') ? $this->children($user) : [],

@@ -71,7 +71,7 @@
 <div class="sheet {{ $loop->last ? '' : 'page-break' }}">
   @foreach ($pair as $c)
     @php
-      $body = view('cards.partials.admit-body', compact('c', 'institution', 'address', 'phone', 'examName', 'exam', 'dates', 'isBatch', 'groupName'))->render();
+      $body = view('cards.partials.admit-body', ['logo' => $logo ?? null] + compact('c', 'institution', 'address', 'phone', 'examName', 'exam', 'dates', 'isBatch', 'groupName'))->render();
       $signs = view('cards.partials.admit-signs', compact('isBatch', 'generated_at'))->render();
     @endphp
     @if ($mpdf)

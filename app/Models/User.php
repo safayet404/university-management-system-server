@@ -142,6 +142,10 @@ class User extends Authenticatable
     // ── Helpers ───────────────────────────────────────────────
     public function getAvatarUrlAttribute()
     {
+        // Photos are kept in the database ("media:<token>")
+        if ($this->avatar && str_starts_with($this->avatar, 'media:')) {
+            return url('/api/media/' . substr($this->avatar, 6));
+        }
         if ($this->avatar && config('app.avatar_uploads')) {
             return asset('storage/' . $this->avatar);
         }

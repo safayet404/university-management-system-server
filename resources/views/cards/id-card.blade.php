@@ -80,7 +80,7 @@
     @if ($mpdf)
       <div class="card" style="left: {{ $x }}mm; top: {{ $y }}mm">
         <table class="cardt">
-          <tr><td colspan="2" class="band"><b class="name">{{ $institutionShort }}</b><br><span style="font-size: 6px; color: #d1fae5">{{ __('STUDENT ID CARD') }}</span></td></tr>
+          <tr><td colspan="2" class="band">@if (! empty($logo))<img src="{{ $logo }}" alt="" style="height: 4mm; vertical-align: middle"> @endif<b class="name">{{ $institutionShort }}</b><br><span style="font-size: 6px; color: #d1fae5">{{ __('STUDENT ID CARD') }}</span></td></tr>
           <tr>
             <td class="pcell"><table><tr><td class="pbox">{!! $c['photo'] ? '<img src="' . e($c['photo']) . '" alt="">' : e(__('Photo')) !!}</td></tr></table></td>
             <td class="icell info"><b class="who">{{ $c['name'] }}</b>{!! $facts !!}</td>
@@ -92,7 +92,7 @@
     @else
       <div class="card" style="left: {{ $x }}mm; top: {{ $y }}mm">
         <div class="band">
-          <div class="name">{{ $institutionShort }}</div>
+          <div class="name">@if (! empty($logo))<img src="{{ $logo }}" alt="" style="height: 4mm; vertical-align: middle"> @endif{{ $institutionShort }}</div>
           <div class="sub">{{ __('STUDENT ID CARD') }}</div>
         </div>
         <div class="photo">{!! $photo !!}</div>

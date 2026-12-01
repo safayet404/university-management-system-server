@@ -93,7 +93,10 @@ class PdfDocument
 
     private function render(bool $mpdf): string
     {
-        return view($this->view, $this->data + ['mpdf' => $mpdf, 'pdfFont' => $mpdf ? 'hindsiliguri' : 'DejaVu Sans'])->render();
+        // $logo: the institution's logo inline (data URI), or null
+        $logo = array_key_exists('logo', $this->data) ? $this->data['logo'] : Institution::current()?->logo?->dataUri();
+
+        return view($this->view, $this->data + ['logo' => $logo, 'mpdf' => $mpdf, 'pdfFont' => $mpdf ? 'hindsiliguri' : 'DejaVu Sans'])->render();
     }
 
 }

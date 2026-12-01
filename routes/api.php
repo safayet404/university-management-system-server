@@ -44,6 +44,15 @@ use App\Http\Controllers\SubjectController;
 use App\Http\Controllers\TermExamController;
 
 Route::get('/app-config', [AuthController::class, 'appConfig']);
+// Logos and photos for <img> tags (unguessable links)
+Route::get('/media/{token}', [\App\Http\Controllers\MediaController::class, 'show'])->where('token', '[A-Za-z0-9]{40}');
+
+// Public admission form of an institution (no sign-in)
+Route::prefix('public')->group(function () {
+    Route::get('/admission-form',      [\App\Http\Controllers\PublicAdmissionController::class, 'form'])->middleware('throttle:30,1');
+    Route::post('/admissions',         [\App\Http\Controllers\PublicAdmissionController::class, 'store'])->middleware('throttle:10,1');
+    Route::get('/admissions/status',   [\App\Http\Controllers\PublicAdmissionController::class, 'status'])->middleware('throttle:20,1');
+});
 
 Route::prefix('auth')->group(function () {
     Route::get('/demo-roles', [AuthController::class, 'demoRoles']);
@@ -213,6 +222,8 @@ Route::middleware(['auth:sanctum', UseUserInstitution::class, ReadOnlyDemo::clas
 
     Route::prefix('admissions')->group(function () {
         Route::get('/stats',            [AdmissionController::class, 'stats'])->middleware('permission:admissions.read');
+        Route::get('/online-form',      [\App\Http\Controllers\PublicAdmissionController::class, 'settings'])->middleware('permission:admissions.read');
+        Route::put('/online-form',      [\App\Http\Controllers\PublicAdmissionController::class, 'saveSettings'])->middleware('permission:admissions.edit');
         Route::get('/',                 [AdmissionController::class, 'index'])->middleware('permission:admissions.read');
         Route::post('/',                [AdmissionController::class, 'store'])->middleware('permission:admissions.create');
         Route::get('/{id}',             [AdmissionController::class, 'show'])->middleware('permission:admissions.read');
@@ -383,6 +394,36 @@ Route::middleware(['auth:sanctum', UseUserInstitution::class, ReadOnlyDemo::clas
         Route::put('/{group}',   [SettingsController::class, 'update'])->middleware('permission:settings.edit');
     });
     Route::get('/public-settings', [SettingsController::class, 'publicSettings']);
+
+    // Income and expenses besides fees, and the monthly report
+    Route::prefix('accounts')->group(function () {
+        Route::get('/entries',       [\App\Http\Controllers\AccountsController::class, 'index'])->middleware('permission:accounts.read');
+        Route::get('/categories',    [\App\Http\Controllers\AccountsController::class, 'categories'])->middleware('permission:accounts.read');
+        Route::get('/report',        [\App\Http\Controllers\AccountsController::class, 'report'])->middleware('permission:accounts.read');
+        Route::get('/report/pdf',    [\App\Http\Controllers\AccountsController::class, 'reportPdf'])->middleware('permission:accounts.read');
+        Route::get('/year',          [\App\Http\Controllers\AccountsController::class, 'year'])->middleware('permission:accounts.read');
+        Route::post('/entries',      [\App\Http\Controllers\AccountsController::class, 'store'])->middleware('permission:accounts.manage');
+        Route::put('/entries/{id}',  [\App\Http\Controllers\AccountsController::class, 'update'])->whereNumber('id')->middleware('permission:accounts.manage');
+        Route::delete('/entries/{id}', [\App\Http\Controllers\AccountsController::class, 'destroy'])->whereNumber('id')->middleware('permission:accounts.manage');
+    });
+
+    // Notice board: everyone reads what is meant for them; notices.manage posts
+    Route::prefix('notices')->group(function () {
+        Route::get('/',                     [\App\Http\Controllers\NoticeController::class, 'index'])->middleware('permission:notifications.read');
+        Route::get('/active',               [\App\Http\Controllers\NoticeController::class, 'active'])->middleware('permission:notifications.read');
+        Route::get('/audience',             [\App\Http\Controllers\NoticeController::class, 'audience'])->middleware('permission:notices.manage');
+        Route::post('/',                    [\App\Http\Controllers\NoticeController::class, 'store'])->middleware('permission:notices.manage');
+        Route::get('/{id}',                 [\App\Http\Controllers\NoticeController::class, 'show'])->whereNumber('id')->middleware('permission:notifications.read');
+        Route::put('/{id}',                 [\App\Http\Controllers\NoticeController::class, 'update'])->whereNumber('id')->middleware('permission:notices.manage');
+        Route::delete('/{id}',              [\App\Http\Controllers\NoticeController::class, 'destroy'])->whereNumber('id')->middleware('permission:notices.manage');
+        Route::post('/{id}/active',         [\App\Http\Controllers\NoticeController::class, 'toggle'])->whereNumber('id')->middleware('permission:notices.manage');
+        Route::post('/{id}/dismiss',        [\App\Http\Controllers\NoticeController::class, 'dismiss'])->whereNumber('id')->middleware('permission:notifications.read');
+        Route::post('/{id}/files',          [\App\Http\Controllers\NoticeController::class, 'upload'])->whereNumber('id')->middleware(['permission:notices.manage', 'throttle:30,1']);
+        Route::delete('/{id}/files/{fileId}', [\App\Http\Controllers\NoticeController::class, 'removeFile'])->whereNumber(['id', 'fileId'])->middleware('permission:notices.manage');
+        Route::get('/{id}/files/{fileId}',  [\App\Http\Controllers\NoticeController::class, 'download'])->whereNumber(['id', 'fileId'])->middleware('permission:notifications.read');
+    });
+    Route::post('/settings/logo',   [\App\Http\Controllers\InstitutionLogoController::class, 'upload'])->middleware('permission:settings.edit');
+    Route::delete('/settings/logo', [\App\Http\Controllers\InstitutionLogoController::class, 'remove'])->middleware('permission:settings.edit');
 });
 
 // ── Platform admin: every institution on this deployment ─────────
@@ -394,6 +435,11 @@ Route::middleware(['auth:sanctum', UseUserInstitution::class, RequirePasswordCha
         Route::get('/institutions/{institution}',       [PlatformController::class, 'show']);
         Route::put('/institutions/{institution}',       [PlatformController::class, 'update']);
         Route::post('/institutions/{institution}/admin-password', [PlatformController::class, 'resetAdminPassword']);
+        Route::get('/institutions/{institution}/payments',  [PlatformController::class, 'payments']);
+        Route::post('/institutions/{institution}/payments', [PlatformController::class, 'storePayment']);
+        Route::delete('/institutions/{institution}/payments/{payment}', [PlatformController::class, 'destroyPayment']);
+        Route::post('/institutions/{institution}/logo',   [\App\Http\Controllers\InstitutionLogoController::class, 'platformUpload']);
+        Route::delete('/institutions/{institution}/logo', [\App\Http\Controllers\InstitutionLogoController::class, 'platformRemove']);
 
         Route::post('/permissions',        [PermissionController::class, 'store']);
         Route::put('/permissions/{id}',    [PermissionController::class, 'update']);

@@ -1,4 +1,5 @@
 <div class="header">
+  @if (! empty($logo))<div class="logo"><img src="{{ $logo }}" alt="" style="height: 10mm"></div>@endif
   <div class="name">{{ $institution }}</div>
   @if ($address)<div class="addr">{{ $address }}@if ($phone) · {{ $phone }}@endif</div>@endif
   <div class="title">{{ __('ADMIT CARD') }}</div>

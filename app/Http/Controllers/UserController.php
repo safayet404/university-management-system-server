@@ -6,7 +6,6 @@ use App\Models\User;
 use App\Traits\LogsPageVisit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Storage;
 use Maatwebsite\Excel\Facades\Excel;
 use App\Exports\UsersExport;
 use Spatie\Permission\Models\Role;
@@ -234,19 +233,12 @@ class UserController extends Controller
     // ── POST /api/users/{id}/avatar ───────────────────────────
     public function uploadAvatar(Request $request, $id)
     {
-        abort_unless(config('app.avatar_uploads'), 503, 'Avatar uploads are disabled on this deployment.');
-
-        $request->validate(['avatar' => 'required|image|mimes:jpg,jpeg,png,webp|max:2048']);
+        $request->validate(['avatar' => 'required|image|mimes:jpg,jpeg,png,webp|max:4096']);
 
         $user = User::findOrFail($id);
         abort_unless(auth()->user()->canManage($user), 403, 'You cannot modify a more privileged account.');
 
-        if ($user->avatar) {
-            Storage::disk('public')->delete($user->avatar);
-        }
-
-        $path = $request->file('avatar')->store('avatars', 'public');
-        $user->update(['avatar' => $path]);
+        \App\Support\MediaStore::setAvatar($user, $request->file('avatar'));
 
         self::logVisit('users', 'avatar', 'avatar-updated', "Avatar updated for user: {$user->name}", [], [], User::class, $user->id);
 

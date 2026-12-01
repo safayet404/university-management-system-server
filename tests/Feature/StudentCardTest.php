@@ -119,6 +119,21 @@ class StudentCardTest extends TestCase
         $this->get("/api/student-groups/{$this->section->id}/id-cards?student_profile_id=999999")->assertNotFound();
     }
 
+    public function test_cards_carry_the_institution_logo_and_student_photo_in_both_pdf_engines(): void
+    {
+        $logo  = \App\Support\MediaStore::image(\Illuminate\Http\UploadedFile::fake()->image('logo.png', 300, 100), 'logo', 600);
+        $this->institution->update(['logo_media_id' => $logo->id]);
+        \App\Support\MediaStore::setAvatar(\App\Models\StudentProfile::find($this->ids[1])->user, \Illuminate\Http\UploadedFile::fake()->image('me.jpg', 600, 800));
+        \App\Support\Institution::set($this->institution->fresh());
+        Sanctum::actingAs($this->admin);
+
+        foreach (['en', 'bn'] as $lang) {   // dompdf, then mPDF
+            $pdf = $this->get("/api/student-groups/{$this->section->id}/id-cards", ['Accept-Language' => $lang])->assertOk()->getContent();
+            $this->assertGreaterThanOrEqual(2, substr_count($pdf, '/Subtype /Image') + substr_count($pdf, '/Subtype/Image'), "images in the {$lang} PDF");
+            $this->get($this->admitPath(), ['Accept-Language' => $lang])->assertOk();
+        }
+    }
+
     public function test_coaching_batch_cards_are_valid_until_the_batch_ends(): void
     {
         $batch = StudentGroup::create(['kind' => 'batch', 'name' => 'SSC 2027 Batch', 'academic_year' => '2026', 'ends_on' => '2027-02-28']);

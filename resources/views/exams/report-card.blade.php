@@ -51,6 +51,7 @@
 @foreach ($students as $s)
 <div class="{{ $loop->last ? '' : 'page-break' }}">
   <div class="header">
+    @if (! empty($logo))<div class="logo"><img src="{{ $logo }}" alt="" style="height: 14mm"></div>@endif
     <div class="name">{{ $institution }}</div>
     <div class="title">{{ $title }}</div>
     <div class="exam">{{ __($exam->name) }} · {{ __('Academic year') }} {{ $exam->academic_year }}@if ($exam->starts_on) · {{ $day($exam->starts_on) }}@if ($exam->ends_on && ! $exam->ends_on->eq($exam->starts_on)) – {{ $day($exam->ends_on) }}@endif @endif</div>

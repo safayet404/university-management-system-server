@@ -28,7 +28,7 @@
 </head>
 <body>
 <div class="header">
-  <h1>{{ __('UniCore — :a', ['a' => $title]) }}</h1>
+  <h1>@if (! empty($logo))<img src="{{ $logo }}" alt="" style="height: 9mm; vertical-align: middle; background: #fff; border-radius: 4px; padding: 1mm"> @endif{{ \App\Support\Institution::name() }} — {{ $title }}</h1>
   <p>{{ __('Generated on :a by :b', ['a' => $generated_at, 'b' => $generated_by]) }}</p>
 </div>
 <div class="content">
@@ -71,6 +71,6 @@
     </tbody>
   </table>
 </div>
-<div class="footer">{{ __('UniCore University Information Management System · Confidential') }}</div>
+<div class="footer">{{ \App\Support\Institution::name() }} · {{ __('Confidential') }} · {{ config('app.platform_name') }}</div>
 </body>
 </html>

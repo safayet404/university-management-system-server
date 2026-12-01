@@ -35,6 +35,7 @@
   $groupName = ! $group ? '' : ($group->kind === 'batch' ? $group->display_name : trim(__($group->classLevel?->name ?? 'Class') . ' – ' . $group->name . ($group->shift ? ' (' . __(ucfirst($group->shift) . ' shift') . ')' : '')));
 @endphp
 <div class="header">
+  @if (! empty($logo))<div class="logo"><img src="{{ $logo }}" alt="" style="height: 12mm"></div>@endif
   <div class="name">{{ $institution }}</div>
   <div class="title">{{ __('MONEY RECEIPT') }}</div>
 </div>

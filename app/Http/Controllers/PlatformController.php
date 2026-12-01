@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Institution as InstitutionModel;
+use App\Models\InstitutionPayment;
 use App\Models\User;
 use App\Support\Institution;
 use App\Support\InstitutionSetup;
@@ -30,6 +31,11 @@ class PlatformController extends Controller
             'suspended'    => $institutions->where('status', 'suspended')->count(),
             'by_type'      => collect(Institution::TYPES)->mapWithKeys(fn ($t) => [$t => $institutions->where('type', $t)->count()]),
             'students'     => DB::table('student_profiles')->whereNull('deleted_at')->count(),
+            'due_soon'     => $institutions->filter(fn ($i) => $i->subscriptionState() === 'due_soon')->count(),
+            'grace'        => $institutions->filter(fn ($i) => $i->subscriptionState() === 'grace')->count(),
+            'expired'      => $institutions->filter(fn ($i) => $i->subscriptionState() === 'expired')->count(),
+            'grace_days'   => InstitutionModel::graceDays(),
+            'paid_this_month' => (float) InstitutionPayment::whereDate('paid_on', '>=', now()->startOfMonth())->whereDate('paid_on', '<=', now()->endOfMonth())->sum('amount'),
             'users'        => User::whereNotNull('institution_id')->count(),
         ]]);
     }
@@ -52,7 +58,13 @@ class PlatformController extends Controller
             $query->where('status', $request->status);
         }
 
-        return response()->json(['success' => true, 'data' => $query->get()->map(fn ($i) => $this->format($i))]);
+        $list = $query->get();
+        // Payment follow-up: due soon, in the grace days, or locked out
+        if (in_array($request->billing, ['due_soon', 'grace', 'expired', 'none'], true)) {
+            $list = $list->filter(fn ($i) => $i->subscriptionState() === $request->billing);
+        }
+
+        return response()->json(['success' => true, 'data' => $list->values()->map(fn ($i) => $this->format($i))]);
     }
 
     // ── POST /api/platform/institutions ───────────────────────
@@ -71,6 +83,10 @@ class PlatformController extends Controller
             'admin_name'     => 'required|string|max:255',
             'admin_email'    => 'required|email|max:255',
             'admin_password' => ['nullable', 'string', Password::min(8)->letters()->numbers()],
+            'plan'           => 'nullable|string|max:60',
+            'monthly_fee'    => 'nullable|numeric|min:0|max:9999999',
+            'paid_until'     => 'nullable|date',
+            'auto_suspend'   => 'boolean',
         ], ['slug.regex' => 'The code may only use small letters, numbers and single dashes (e.g. green-valley).']);
 
         $temporary = empty($data['admin_password']) ? Str::password(10, symbols: false) : null;
@@ -84,6 +100,10 @@ class PlatformController extends Controller
                 'email'   => $data['email'] ?? null,
                 'address' => $data['address'] ?? null,
                 'is_demo' => $data['is_demo'] ?? false,
+                'plan'         => $data['plan'] ?? null,
+                'monthly_fee'  => $data['monthly_fee'] ?? null,
+                'paid_until'   => $data['paid_until'] ?? null,
+                'auto_suspend' => $data['auto_suspend'] ?? true,
             ]);
             InstitutionSetup::provision($institution);
 
@@ -142,6 +162,10 @@ class PlatformController extends Controller
             'email'   => 'sometimes|nullable|email|max:255',
             'address' => 'sometimes|nullable|string|max:1000',
             'is_demo' => 'sometimes|boolean',
+            'plan'         => 'sometimes|nullable|string|max:60',
+            'monthly_fee'  => 'sometimes|nullable|numeric|min:0|max:9999999',
+            'paid_until'   => 'sometimes|nullable|date',
+            'auto_suspend' => 'sometimes|boolean',
         ], [
             'slug.regex' => 'The code may only use small letters, numbers and single dashes (e.g. green-valley).',
             'type.in'    => 'The type of an institution cannot be changed.',
@@ -176,6 +200,82 @@ class PlatformController extends Controller
         ]);
     }
 
+    // ── GET /api/platform/institutions/{institution}/payments ─
+    public function payments(InstitutionModel $institution)
+    {
+        return response()->json(['success' => true, 'data' => $institution->payments()->with('recorder:id,name')->get()->map(fn ($p) => $this->formatPayment($p))]);
+    }
+
+    // ── POST /api/platform/institutions/{institution}/payments ─
+    // A payment for some months: they follow on from the paid date, or start
+    // on the payment day when the subscription had already run out
+    public function storePayment(Request $request, InstitutionModel $institution)
+    {
+        $data = $request->validate([
+            'amount'  => 'required|numeric|min:0|max:99999999',
+            'months'  => 'required|integer|min:1|max:60',
+            'paid_on' => 'required|date|before_or_equal:today',
+            'method'  => 'nullable|string|max:40',
+            'note'    => 'nullable|string|max:255',
+        ]);
+
+        $payment = DB::transaction(function () use ($data, $institution, $request) {
+            $paidOn = \Illuminate\Support\Carbon::parse($data['paid_on'])->startOfDay();
+            $from   = $institution->paid_until && $institution->paid_until->gte($paidOn->copy()->subDays(InstitutionModel::graceDays()))
+                ? $institution->paid_until->copy()->addDay()
+                : $paidOn;
+            $to = $from->copy()->addMonthsNoOverflow($data['months'])->subDay();
+
+            $payment = InstitutionPayment::create($data + [
+                'institution_id' => $institution->id,
+                'period_from'    => $from,
+                'period_to'      => $to,
+                'recorded_by'    => $request->user()->id,
+            ]);
+            $institution->update(['paid_until' => $to]);
+
+            return $payment;
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Payment recorded.',
+            'data'    => $this->formatPayment($payment),
+            'institution' => $this->format($institution->fresh()),
+        ], 201);
+    }
+
+    // ── DELETE /api/platform/institutions/{institution}/payments/{payment} ─
+    // Undo a mistake: only the latest payment, and the paid date goes back
+    public function destroyPayment(InstitutionModel $institution, InstitutionPayment $payment)
+    {
+        abort_unless($payment->institution_id === $institution->id, 404, 'Record not found.');
+        $latest = $institution->payments()->orderByDesc('period_to')->orderByDesc('id')->first();
+        abort_unless($latest?->id === $payment->id, 422, 'Only the latest payment can be removed.');
+
+        DB::transaction(function () use ($institution, $payment) {
+            $institution->update(['paid_until' => $payment->period_from->copy()->subDay()]);
+            $payment->delete();
+        });
+
+        return response()->json(['success' => true, 'message' => 'Payment removed.', 'institution' => $this->format($institution->fresh())]);
+    }
+
+    private function formatPayment(InstitutionPayment $p): array
+    {
+        return [
+            'id'          => $p->id,
+            'amount'      => (float) $p->amount,
+            'months'      => $p->months,
+            'paid_on'     => $p->paid_on->format('Y-m-d'),
+            'period_from' => $p->period_from->format('Y-m-d'),
+            'period_to'   => $p->period_to->format('Y-m-d'),
+            'method'      => $p->method,
+            'note'        => $p->note,
+            'recorded_by' => $p->recorder?->name,
+        ];
+    }
+
     private function format(InstitutionModel $i): array
     {
         return [
@@ -188,6 +288,8 @@ class PlatformController extends Controller
             'phone'          => $i->phone,
             'email'          => $i->email,
             'address'        => $i->address,
+            'logo_url'       => $i->logo?->url(),
+            'subscription'   => $i->subscriptionInfo(),
             'students_count' => $i->students_count ?? null,
             'users_count'    => $i->users_count ?? null,
             'last_login_at'  => $i->users_max_last_login_at ? \Illuminate\Support\Carbon::parse($i->users_max_last_login_at)->format('Y-m-d H:i:s') : null,

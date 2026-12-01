@@ -273,6 +273,15 @@ php artisan platform:admin you@example.com --name="Your Name"
 
 With a single institution the sign-in page needs no code, so an existing one-institution deployment keeps working as before. The migration `2026_12_02_000001_make_the_app_multi_institution` moves an existing database into one institution named `APP_NAME` (or `INSTITUTION_NAME`) with the type `INSTITUTION_TYPE`.
 
+The platform admin also keeps each institution's **subscription**: plan, monthly fee, paid-until date and the payments received (a payment extends the paid date without gaps). Admins see a reminder seven days before the paid date; after it, and `SUBSCRIPTION_GRACE_DAYS` more days (default 7), an institution with "lock when unpaid" can no longer sign in until a payment is recorded. No scheduler is needed: the state is worked out on every request.
+
+## Files, notices, admissions and accounts
+
+- **Files in the database.** Vercel has no writable disk, so logos, people's photos and notice attachments are kept in Postgres (`media`, `media_contents`), pictures made small first. Logos and photos are served at `/api/media/{token}` (an unguessable link); notice attachments only through the notice, to the people it is for. The logo appears on the sign-in page, the menu and every PDF; a student's photo on the ID and admit cards.
+- **Notice board** (`notices.manage`): a notice for everyone, or for roles and sections/batches (their students and guardians), with a start and end time, an optional pop-up and up to five attachments. Readers see it at the top of the app and on the Notices page; posters see how many have read it.
+- **Guardian logins**: from the guardian mobile number on student records (Guardian logins tab of a section or batch). Brothers and sisters share one login; the guardian picks a child in the header and sees that child's portal.
+- **Online admission**: `/apply?institution=<code>` on the frontend, open while the admission office switches it on; applications arrive marked "Online", and applicants can check them with the application number and the guardian's mobile.
+- **Income and expenses** (`accounts.read`, `accounts.manage`): salaries, rent, bills, donations and so on, besides student fees; the monthly statement (also as PDF) adds the fees collected.
 ---
 
 ## License

@@ -29,9 +29,10 @@ class UsersExport implements FromQuery, WithHeadings, WithMapping, WithStyles, S
         return $query;
     }
 
+    /** Column names in the interface language (Accept-Language) */
     public function headings(): array
     {
-        return [
+        return array_map(fn ($c) => __($c), [
             'ID',
             'Name',
             'Email',
@@ -45,7 +46,7 @@ class UsersExport implements FromQuery, WithHeadings, WithMapping, WithStyles, S
             'Country',
             'Last Login',
             'Created At',
-        ];
+        ]);
     }
 
     public function map($user): array
@@ -58,8 +59,8 @@ class UsersExport implements FromQuery, WithHeadings, WithMapping, WithStyles, S
             $user->getRoleNames()->implode(', '),
             $user->employee_id,
             $user->student_id,
-            $user->status,
-            $user->gender,
+            $user->status ? __(ucfirst($user->status)) : null,
+            $user->gender ? __(ucfirst($user->gender)) : null,
             $user->city,
             $user->country,
             $user->last_login_at?->format('Y-m-d H:i:s'),
