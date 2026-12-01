@@ -14,8 +14,8 @@ use App\Models\FeeInvoice;
 use App\Models\FeePayment;
 use App\Models\StudentProfile;
 use App\Models\User;
+use App\Support\PdfDocument;
 use App\Traits\LogsPageVisit;
-use Barryvdh\DomPDF\Facade\Pdf;
 use App\Support\AcademicTerm;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -275,12 +275,11 @@ class ReportController extends Controller
             default      => []
         };
 
-        $data['title']       = ucfirst($type) . ' Report';
-        $data['generated_at']= now()->format('d M Y, h:i A');
+        $data['title']       = __(ucfirst($type) . ' Report');
+        $data['generated_at']= now()->locale(app()->getLocale())->translatedFormat('d M Y, h:i A');
         $data['generated_by']= auth()->user()->name;
 
-        $pdf = Pdf::loadView("reports.{$type}", $data)
-            ->setPaper('a4', 'portrait');
+        $pdf = PdfDocument::make("reports.{$type}", $data);
 
         return $pdf->download("{$type}-report-" . now()->format('Y-m-d') . ".pdf");
     }

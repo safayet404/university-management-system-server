@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <style>
   * { margin:0;padding:0;box-sizing:border-box; }
-  body { font-family: DejaVu Sans, sans-serif; font-size:11px; color:#1f2937; }
+  body { font-family: {{ $pdfFont ?? 'DejaVu Sans' }}, sans-serif; font-size:11px; color:#1f2937; }
   .header { background:#059669; color:white; padding:20px 24px; margin-bottom:20px; }
   .header h1 { font-size:20px; font-weight:bold; }
   .header p { font-size:10px; opacity:.85; margin-top:4px; }
@@ -29,32 +29,32 @@
 </head>
 <body>
 <div class="header">
-  <h1>UniCore — {{ $title }}</h1>
-  <p>Semester: {{ $semester }} · Generated on {{ $generated_at }} by {{ $generated_by }}</p>
+  <h1>{{ __('UniCore — :a', ['a' => $title]) }}</h1>
+  <p>{{ __('Semester: :a · Generated on :b by :c', ['a' => $semester, 'b' => $generated_at, 'c' => $generated_by]) }}</p>
 </div>
 <div class="content">
   <div class="summary">
-    <div class="stat-card"><div class="val">৳{{ number_format($total_invoiced,0) }}</div><div class="lbl">Total Invoiced</div></div>
-    <div class="stat-card"><div class="val">৳{{ number_format($total_collected,0) }}</div><div class="lbl">Collected</div></div>
-    <div class="stat-card"><div class="val">৳{{ number_format($total_invoiced - $total_collected,0) }}</div><div class="lbl">Pending</div></div>
-    <div class="stat-card"><div class="val">{{ $invoices->count() }}</div><div class="lbl">Invoices</div></div>
+    <div class="stat-card"><div class="val">৳{{ number_format($total_invoiced,0) }}</div><div class="lbl">{{ __('Total Invoiced') }}</div></div>
+    <div class="stat-card"><div class="val">৳{{ number_format($total_collected,0) }}</div><div class="lbl">{{ __('Collected') }}</div></div>
+    <div class="stat-card"><div class="val">৳{{ number_format($total_invoiced - $total_collected,0) }}</div><div class="lbl">{{ __('Pending') }}</div></div>
+    <div class="stat-card"><div class="val">{{ $invoices->count() }}</div><div class="lbl">{{ __('Invoices') }}</div></div>
   </div>
 
-  <h2>Fee Collection by Student</h2>
+  <h2>{{ __('Fee Collection by Student') }}</h2>
   <table>
-    <thead><tr><th>#</th><th>Student</th><th>Student ID</th><th>Fee Type</th><th class="text-right">Amount</th><th class="text-right">Paid</th><th>Status</th></tr></thead>
+    <thead><tr><th>#</th><th>{{ __('Student') }}</th><th>{{ __('Student ID') }}</th><th>{{ __('Fee Type') }}</th><th class="text-right">{{ __('Amount') }}</th><th class="text-right">{{ __('Paid') }}</th><th>{{ __('Status') }}</th></tr></thead>
     <tbody>
       @foreach($invoices->take(60) as $i => $inv)
       <tr>
         <td>{{ $i+1 }}</td>
         <td>{{ $inv->student?->user?->name }}</td>
         <td>{{ $inv->student?->student_id }}</td>
-        <td>{{ ucfirst($inv->fee_type) }}</td>
+        <td>{{ __(ucfirst($inv->fee_type)) }}</td>
         <td class="text-right">৳{{ number_format($inv->amount,0) }}</td>
         <td class="text-right">৳{{ number_format($inv->paid_amount,0) }}</td>
         <td>
           <span class="badge {{ $inv->status==='paid' ? 'badge-green' : ($inv->status==='overdue' ? 'badge-red' : 'badge-yellow') }}">
-            {{ ucfirst($inv->status) }}
+            {{ __(ucfirst($inv->status)) }}
           </span>
         </td>
       </tr>
@@ -62,6 +62,6 @@
     </tbody>
   </table>
 </div>
-<div class="footer">UniCore University Information Management System · Confidential</div>
+<div class="footer">{{ __('UniCore University Information Management System · Confidential') }}</div>
 </body>
 </html>

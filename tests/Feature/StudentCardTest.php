@@ -23,64 +23,7 @@ class StudentCardTest extends TestCase
 {
     use RefreshDatabase;
 
-    private User $admin;
-    private User $classTeacher;
-    private StudentGroup $section;
-    private TermExam $exam;
-    private array $ids = [];   // student profile ids by roll
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-        config(['app.institution_type' => 'school']);
-        $this->seed(RolesPermissionsSeeder::class);
-        $this->seed(SchoolStructureSeeder::class);
-
-        $this->admin        = User::factory()->create()->assignRole('admin');
-        $this->classTeacher = $this->teacher();
-        $level = ClassLevel::where('code', 'C6')->value('id');
-
-        $this->section = StudentGroup::create([
-            'kind' => 'section', 'name' => 'A', 'class_level_id' => $level, 'academic_year' => '2026',
-            'class_teacher_id' => $this->classTeacher->facultyProfile->id,
-        ]);
-        foreach (['Bangla' => false, 'Math' => false, 'Agri' => true] as $name => $optional) {
-            $subject = Subject::create(['name' => $name, 'code' => 'T-' . $name, 'class_level_id' => $level, 'full_marks' => 100, 'pass_marks' => 33, 'is_optional' => $optional]);
-            GroupSubject::create(['student_group_id' => $this->section->id, 'subject_id' => $subject->id]);
-        }
-        foreach ([1, 2, 3] as $roll) {
-            $student = StudentProfile::create([
-                'user_id' => User::factory()->create(['name' => "Student {$roll}"])->id, 'student_id' => "A-{$roll}",
-                'blood_group' => 'B+', 'guardian_phone' => '0171100000' . $roll,
-            ]);
-            GroupMember::create([
-                'student_group_id' => $this->section->id, 'student_profile_id' => $student->id, 'roll_number' => $roll, 'status' => 'active',
-                'optional_subject_id' => $roll === 1 ? Subject::where('name', 'Agri')->value('id') : null,
-            ]);
-            $this->ids[$roll] = $student->id;
-        }
-
-        $this->exam = TermExam::create([
-            'name' => 'Half Yearly 2026', 'kind' => 'half_yearly', 'academic_year' => '2026', 'class_level_id' => $level,
-            'starts_on' => '2026-06-01', 'ends_on' => '2026-06-10', 'status' => 'draft',
-        ]);
-    }
-
-    private function teacher(): User
-    {
-        $user = User::factory()->create()->assignRole('faculty');
-        FacultyProfile::create(['user_id' => $user->id, 'employee_id' => 'T-' . $user->id, 'designation' => 'Teacher']);
-
-        return $user;
-    }
-
-    private function invoice(int $studentId, string $due, float $amount = 500, float $paid = 0, string $status = 'unpaid'): void
-    {
-        FeeInvoice::create([
-            'invoice_number' => 'INV-' . uniqid(), 'student_profile_id' => $studentId, 'fee_type' => 'tuition', 'description' => 'Monthly fee',
-            'amount' => $amount, 'paid_amount' => $paid, 'semester' => '-', 'academic_year' => '2026', 'due_date' => $due, 'status' => $status,
-        ]);
-    }
+    use SchoolSectionFixture;
 
     private function pages(string $pdf): int
     {
@@ -128,7 +71,7 @@ class StudentCardTest extends TestCase
     {
         $rows = StudentCards::roster($this->section);
         $html = view('cards.admit-card', [
-            'institution' => 'Test School', 'address' => 'Dhaka', 'phone' => '012', 'generated_at' => 'today',
+            'mpdf' => false, 'pdfFont' => 'DejaVu Sans', 'institution' => 'Test School', 'address' => 'Dhaka', 'phone' => '012', 'generated_at' => 'today',
             'exam' => $this->exam, 'group' => $this->section->load('classLevel'),
             'cards' => $rows->map(fn ($r) => $r + [
                 'subjects' => \App\Support\ExamResults::subjectsFor(\App\Support\ExamResults::groupSubjects($this->section->load('groupSubjects.subject')), $r['member'])
@@ -166,7 +109,7 @@ class StudentCardTest extends TestCase
         $this->assertSame(2, $this->pages($res->getContent()));   // 11 cards
 
         $html = view('cards.id-card', [
-            'institution' => 'Test School', 'address' => null, 'phone' => null, 'generated_at' => 'today',
+            'mpdf' => false, 'pdfFont' => 'DejaVu Sans', 'institution' => 'Test School', 'address' => null, 'phone' => null, 'generated_at' => 'today',
             'group' => $this->section->load('classLevel'), 'valid_till' => StudentCards::validTill($this->section),
             'pages' => StudentCards::roster($this->section, $this->ids[2])->map(fn ($r) => $r + ['blood_group' => 'B+', 'guardian_phone' => '01711000002', 'photo' => null])->chunk(10),
         ])->render();

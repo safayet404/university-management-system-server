@@ -5,7 +5,7 @@
 <style>
   @page { margin: 28px 32px; }
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  body { font-family: DejaVu Sans, sans-serif; font-size: 10.5px; color: #1f2937; }
+  body { font-family: {{ $pdfFont }}, sans-serif; font-size: 10.5px; color: #1f2937; }
   .page-break { page-break-after: always; }
   .header { text-align: center; border-bottom: 3px solid #047857; padding-bottom: 10px; margin-bottom: 12px; }
   .header .name { font-size: 20px; font-weight: bold; color: #065f46; }
@@ -41,30 +41,33 @@
 </head>
 <body>
 @php
-  $title = match ($mode) { 'marks' => 'RESULT CARD', 'remarks' => 'PROGRESS REPORT', default => 'REPORT CARD' };
-  $statusText = ['passed' => 'Passed', 'failed' => 'Failed', 'incomplete' => 'Incomplete'];
+  $title = __(match ($mode) { 'marks' => 'RESULT CARD', 'remarks' => 'PROGRESS REPORT', default => 'REPORT CARD' });
+  $statusText = ['passed' => __('Passed'), 'failed' => __('Failed'), 'incomplete' => __('Incomplete')];
   $isBatch = $group->kind === 'batch';
+  $day = fn ($d) => $d->locale(app()->getLocale())->translatedFormat('d M Y');
+  $groupName = $isBatch ? $group->display_name : trim(__($group->classLevel?->name ?? 'Class') . ' – ' . $group->name . ($group->stream ? ' · ' . __(ucfirst($group->stream)) : '') . ($group->shift ? ' (' . __(ucfirst($group->shift) . ' shift') . ')' : ''));
+  $num = fn ($v) => rtrim(rtrim(number_format($v, 2), '0'), '.');
 @endphp
 @foreach ($students as $s)
 <div class="{{ $loop->last ? '' : 'page-break' }}">
   <div class="header">
     <div class="name">{{ $institution }}</div>
     <div class="title">{{ $title }}</div>
-    <div class="exam">{{ $exam->name }} · Academic year {{ $exam->academic_year }}@if ($exam->starts_on) · {{ $exam->starts_on->format('d M Y') }}@if ($exam->ends_on && ! $exam->ends_on->eq($exam->starts_on)) – {{ $exam->ends_on->format('d M Y') }}@endif @endif</div>
+    <div class="exam">{{ __($exam->name) }} · {{ __('Academic year') }} {{ $exam->academic_year }}@if ($exam->starts_on) · {{ $day($exam->starts_on) }}@if ($exam->ends_on && ! $exam->ends_on->eq($exam->starts_on)) – {{ $day($exam->ends_on) }}@endif @endif</div>
   </div>
 
   @unless ($exam->isPublished())
-    <div class="draft">DRAFT — results are not published yet and may still change.</div>
+    <div class="draft">{{ __('DRAFT — results are not published yet and may still change.') }}</div>
   @endunless
 
   <table class="info">
     <tr>
-      <td class="lbl">Name</td><td class="val">{{ $s['name'] }}</td>
-      <td class="lbl">Student ID</td><td class="val">{{ $s['student_id'] ?? '—' }}</td>
+      <td class="lbl">{{ __('Name') }}</td><td class="val">{{ $s['name'] }}</td>
+      <td class="lbl">{{ __('Student ID') }}</td><td class="val">{{ $s['student_id'] ?? '—' }}</td>
     </tr>
     <tr>
-      <td class="lbl">{{ $isBatch ? 'Batch' : 'Class' }}</td><td class="val">{{ $group->display_name }}</td>
-      <td class="lbl">Roll</td><td class="val">{{ $s['roll_number'] ?? '—' }}</td>
+      <td class="lbl">{{ $isBatch ? __('Batch') : __('Class') }}</td><td class="val">{{ $groupName }}</td>
+      <td class="lbl">{{ __('Roll') }}</td><td class="val">{{ $s['roll_number'] ?? '—' }}</td>
     </tr>
   </table>
 
@@ -72,15 +75,15 @@
     <thead>
       <tr>
         <th style="width: 6%">#</th>
-        <th class="left">Subject</th>
-        <th style="width: 12%">Full marks</th>
-        @if ($mode === 'marks')<th style="width: 12%">Pass marks</th>@endif
-        <th style="width: 14%">Obtained</th>
+        <th class="left">{{ __('Subject') }}</th>
+        <th style="width: 12%">{{ __('Full marks') }}</th>
+        @if ($mode === 'marks')<th style="width: 12%">{{ __('Pass marks') }}</th>@endif
+        <th style="width: 14%">{{ __('Obtained') }}</th>
         @if ($mode === 'gpa5')
-          <th style="width: 12%">Grade</th>
-          <th style="width: 12%">Point</th>
+          <th style="width: 12%">{{ __('Grade') }}</th>
+          <th style="width: 12%">{{ __('Point') }}</th>
         @elseif ($mode === 'marks')
-          <th style="width: 12%">Result</th>
+          <th style="width: 12%">{{ __('Result') }}</th>
         @endif
       </tr>
     </thead>
@@ -89,11 +92,11 @@
         @php $failed = $sub['letter'] === 'F'; @endphp
         <tr>
           <td>{{ $i + 1 }}</td>
-          <td class="left">{{ $sub['name'] }} @if ($sub['is_fourth'])<span class="tag">(4th subject)</span>@endif</td>
+          <td class="left">{{ __($sub['name']) }} @if ($sub['is_fourth'])<span class="tag">({{ __('4th subject') }})</span>@endif</td>
           <td>{{ $sub['full_marks'] }}</td>
           @if ($mode === 'marks')<td>{{ $sub['pass_marks'] }}</td>@endif
           <td class="{{ $failed ? 'fail' : '' }}">
-            @if ($sub['is_absent']) Absent
+            @if ($sub['is_absent']) {{ __('Absent') }}
             @elseif ($sub['marks'] === null) <span class="muted">—</span>
             @else {{ rtrim(rtrim(number_format($sub['marks'], 2), '0'), '.') }}
             @endif
@@ -102,7 +105,7 @@
             <td class="{{ $failed ? 'fail' : '' }}">{{ $sub['letter'] ?? '—' }}</td>
             <td class="{{ $failed ? 'fail' : '' }}">{{ $sub['point'] !== null ? number_format($sub['point'], 2) : '—' }}</td>
           @elseif ($mode === 'marks')
-            <td class="{{ $failed ? 'fail' : '' }}">{{ $sub['letter'] === null ? '—' : ($failed ? 'Fail' : 'Pass') }}</td>
+            <td class="{{ $failed ? 'fail' : '' }}">{{ $sub['letter'] === null ? '—' : ($failed ? __('Fail') : __('Pass')) }}</td>
           @endif
         </tr>
       @endforeach
@@ -111,24 +114,24 @@
 
   <table class="summary">
     <tr>
-      <td><div class="lbl">Total</div><div class="val">{{ rtrim(rtrim(number_format($s['total'], 2), '0'), '.') }}/{{ $s['full_total'] }}</div></td>
-      <td><div class="lbl">Percentage</div><div class="val">{{ $s['percent'] !== null ? number_format($s['percent'], 2) . '%' : '—' }}</div></td>
+      <td><div class="lbl">{{ __('Total') }}</div><div class="val">{{ $num($s['total']) }}/{{ $s['full_total'] }}</div></td>
+      <td><div class="lbl">{{ __('Percentage') }}</div><div class="val">{{ $s['percent'] !== null ? number_format($s['percent'], 2) . '%' : '—' }}</div></td>
       @if ($mode === 'gpa5')
-        <td><div class="lbl">GPA</div><div class="val {{ $s['status'] === 'failed' ? 'fail' : '' }}">{{ $s['gpa'] !== null ? number_format($s['gpa'], 2) : '—' }}</div></td>
-        <td><div class="lbl">Letter grade</div><div class="val {{ $s['status'] === 'failed' ? 'fail' : '' }}">{{ $s['letter'] ?? '—' }}</div></td>
+        <td><div class="lbl">{{ __('GPA') }}</div><div class="val {{ $s['status'] === 'failed' ? 'fail' : '' }}">{{ $s['gpa'] !== null ? number_format($s['gpa'], 2) : '—' }}</div></td>
+        <td><div class="lbl">{{ __('Letter grade') }}</div><div class="val {{ $s['status'] === 'failed' ? 'fail' : '' }}">{{ $s['letter'] ?? '—' }}</div></td>
       @endif
-      <td><div class="lbl">Result</div><div class="val {{ $s['status'] === 'failed' ? 'fail' : '' }}">{{ $statusText[$s['status']] }}</div></td>
+      <td><div class="lbl">{{ __('Result') }}</div><div class="val {{ $s['status'] === 'failed' ? 'fail' : '' }}">{{ $statusText[$s['status']] }}</div></td>
       @if ($mode !== 'remarks')
-        <td><div class="lbl">Position in {{ $isBatch ? 'batch' : 'section' }}</div><div class="val">{{ $s['section_position'] ?? '—' }}<span style="font-size: 9px; color: #6b7280"> / {{ $sectionSize }}</span></div></td>
+        <td><div class="lbl">{{ $isBatch ? __('Position in batch') : __('Position in section') }}</div><div class="val">{{ $s['section_position'] ?? '—' }}<span style="font-size: 9px; color: #6b7280"> / {{ $sectionSize }}</span></div></td>
       @endif
       @if ($mode === 'gpa5')
-        <td><div class="lbl">Position in class</div><div class="val">{{ $s['class_position'] ?? '—' }}</div></td>
+        <td><div class="lbl">{{ __('Position in class') }}</div><div class="val">{{ $s['class_position'] ?? '—' }}</div></td>
       @endif
     </tr>
   </table>
 
   <div class="remarks">
-    <div class="lbl">{{ $isBatch ? "Teacher's remarks" : "Class teacher's remarks" }}</div>
+    <div class="lbl">{{ $isBatch ? __("Teacher's remarks") : __("Class teacher's remarks") }}</div>
     {{ $s['remarks'] ?? '' }}
   </div>
 
@@ -143,13 +146,13 @@
 
   <table class="signs">
     <tr>
-      <td><div class="line">{{ $isBatch ? 'Teacher' : 'Class Teacher' }}</div></td>
-      <td><div class="line">Guardian</div></td>
-      <td><div class="line">{{ $isBatch ? 'Director' : 'Head Teacher' }}</div></td>
+      <td><div class="line">{{ $isBatch ? __('Teacher') : __('Class Teacher') }}</div></td>
+      <td><div class="line">{{ __('Guardian') }}</div></td>
+      <td><div class="line">{{ $isBatch ? __('Director') : __('Head Teacher') }}</div></td>
     </tr>
   </table>
 
-  <div class="footer">Generated on {{ $generated_at }} · {{ $institution }}</div>
+  <div class="footer">{{ __('Generated on :date', ['date' => $generated_at]) }} · {{ $institution }}</div>
 </div>
 @endforeach
 </body>

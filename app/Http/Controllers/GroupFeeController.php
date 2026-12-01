@@ -5,8 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\FeeInvoice;
 use App\Models\FeePayment;
 use App\Models\StudentGroup;
+use App\Support\PdfDocument;
 use App\Traits\LogsPageVisit;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -199,14 +199,14 @@ class GroupFeeController extends Controller
         abort_unless($user->can('fees.read') || $user->can('fees.collect') || (int) $user->studentProfile?->id === (int) $payment->student_profile_id, 403);
 
         $invoice = $payment->invoice;
-        $pdf = Pdf::loadView('fees.receipt', [
+        $pdf = PdfDocument::make('fees.receipt', [
             'institution' => config('app.name'),
             'payment'     => $payment,
             'invoice'     => $invoice,
             'student'     => $payment->student,
             'group'       => $invoice?->group,
             'roll'        => $invoice?->group?->members()->where('student_profile_id', $payment->student_profile_id)->value('roll_number'),
-        ])->setPaper('a5', 'portrait');
+        ], 'a5');
 
         $name = "receipt-{$payment->transaction_id}.pdf";
 

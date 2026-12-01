@@ -15,7 +15,8 @@ use Symfony\Component\HttpFoundation\Response;
  * lang/bn.json. Keys may hold placeholders (":count students added."): the
  * English text is matched against them and the captured values are put into
  * the Bangla text, each translated too when bn.json knows it (e.g. "section").
- * A message with no match stays in English.
+ * A message with no match stays in English. It also switches the app locale
+ * to bn for the request, so views (PDFs) translate their text with __().
  */
 class TranslateApiMessages
 {
@@ -24,6 +25,10 @@ class TranslateApiMessages
 
     public function handle(Request $request, Closure $next): Response
     {
+        // Bangla also for text the app writes itself, e.g. printed PDFs (__() and lang/bn.json)
+        // Set it every time: a long-lived worker must not keep the last request's language
+        app()->setLocale(self::wantsBangla($request) ? 'bn' : config('app.fallback_locale', 'en'));
+
         $response = $next($request);
 
         if (! $response instanceof JsonResponse || ! self::wantsBangla($request)) {

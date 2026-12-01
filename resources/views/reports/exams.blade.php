@@ -25,20 +25,20 @@
 </head>
 <body>
 <div class="header">
-  <h1>UniCore — {{ $title }}</h1>
-  <p>Semester: {{ $semester }} · Avg GPA: {{ $avg_gpa }} · Generated {{ $generated_at }}</p>
+  <h1>{{ __('UniCore — :a', ['a' => $title]) }}</h1>
+  <p>{{ __('Semester: :a · Avg GPA: :b · Generated :c', ['a' => $semester, 'b' => $avg_gpa, 'c' => $generated_at]) }}</p>
 </div>
 <div class="content">
   <div class="summary">
-    <div class="stat-card"><div class="val">{{ $grades->count() }}</div><div class="lbl">Total Grades</div></div>
-    <div class="stat-card"><div class="val">{{ $avg_gpa }}</div><div class="lbl">Avg GPA</div></div>
-    <div class="stat-card"><div class="val">{{ $grades->where('grade_point','>=',2.0)->count() }}</div><div class="lbl">Passed</div></div>
-    <div class="stat-card"><div class="val">{{ $grades->where('grade_point','>=',3.75)->count() }}</div><div class="lbl">Distinction</div></div>
+    <div class="stat-card"><div class="val">{{ $grades->count() }}</div><div class="lbl">{{ __('Total Grades') }}</div></div>
+    <div class="stat-card"><div class="val">{{ $avg_gpa }}</div><div class="lbl">{{ __('Avg GPA') }}</div></div>
+    <div class="stat-card"><div class="val">{{ $grades->where('grade_point','>=',2.0)->count() }}</div><div class="lbl">{{ __('Passed') }}</div></div>
+    <div class="stat-card"><div class="val">{{ $grades->where('grade_point','>=',3.75)->count() }}</div><div class="lbl">{{ __('Distinction') }}</div></div>
   </div>
 
-  <h2>Grade Results</h2>
+  <h2>{{ __('Grade Results') }}</h2>
   <table>
-    <thead><tr><th>#</th><th>Student</th><th>Student ID</th><th>Course</th><th>Marks</th><th>Grade</th><th>GPA</th></tr></thead>
+    <thead><tr><th>#</th><th>{{ __('Student') }}</th><th>{{ __('Student ID') }}</th><th>{{ __('Course') }}</th><th>{{ __('Marks') }}</th><th>{{ __('Grade') }}</th><th>{{ __('GPA') }}</th></tr></thead>
     <tbody>
       @foreach($grades->take(60) as $i => $g)
       <tr>
@@ -54,6 +54,6 @@
     </tbody>
   </table>
 </div>
-<div class="footer">UniCore University Information Management System · Confidential</div>
+<div class="footer">{{ __('UniCore University Information Management System · Confidential') }}</div>
 </body>
 </html>

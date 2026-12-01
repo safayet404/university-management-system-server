@@ -7,7 +7,6 @@ use App\Models\GroupMember;
 use App\Models\Setting;
 use App\Models\StudentGroup;
 use App\Models\TermExam;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Collection;
 
 /**
@@ -64,11 +63,11 @@ class StudentCards
             'photo' => self::photo($r['member']),
         ]);
 
-        return Pdf::loadView('cards.admit-card', self::common() + [
+        return PdfDocument::make('cards.admit-card', self::common() + [
             'exam'  => $exam,
             'group' => $group,
             'cards' => $cards->values(),
-        ])->setPaper('a4', 'portrait');
+        ]);
     }
 
     /** ID cards of the given roster rows, ten per A4 sheet. */
@@ -82,21 +81,21 @@ class StudentCards
             'photo'          => self::photo($r['member']),
         ]);
 
-        return Pdf::loadView('cards.id-card', self::common() + [
+        return PdfDocument::make('cards.id-card', self::common() + [
             'group'      => $group,
             'pages'      => $cards->values()->chunk(10),
             'valid_till' => self::validTill($group),
-        ])->setPaper('a4', 'portrait');
+        ]);
     }
 
     /** "December 2026" for a school year, the batch's end month for coaching. */
     public static function validTill(StudentGroup $group): ?string
     {
         if ($group->ends_on) {
-            return $group->ends_on->format('F Y');
+            return $group->ends_on->locale(app()->getLocale())->translatedFormat('F Y');
         }
         if (preg_match('/(\d{4})\D*$/', (string) $group->academic_year, $m)) {
-            return "December {$m[1]}";
+            return __('December') . " {$m[1]}";
         }
 
         return null;
@@ -108,7 +107,7 @@ class StudentCards
             'institution'  => config('app.name'),
             'address'      => Setting::get('university_address'),
             'phone'        => Setting::get('university_phone'),
-            'generated_at' => now()->format('d M Y'),
+            'generated_at' => now()->locale(app()->getLocale())->translatedFormat('d M Y'),
         ];
     }
 

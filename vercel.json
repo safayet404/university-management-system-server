@@ -9,7 +9,7 @@
       "runtime": "vercel-php@0.7.4",
       "memory": 1024,
       "maxDuration": 30,
-      "excludeFiles": "{tests/**,docker/**,storage/logs/**,database/seeders/**,database/factories/**}"
+      "excludeFiles": "{tests/**,docker/**,storage/logs/**,database/seeders/**,database/factories/**,vendor/mpdf/mpdf/ttfonts/**}"
     }
   },
   "rewrites": [

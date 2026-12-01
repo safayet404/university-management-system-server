@@ -24,20 +24,20 @@
 </head>
 <body>
 <div class="header">
-  <h1>UniCore — {{ $title }}</h1>
-  <p>Semester: {{ $semester }} · Total Records: {{ $total }} · Generated {{ $generated_at }}</p>
+  <h1>{{ __('UniCore — :a', ['a' => $title]) }}</h1>
+  <p>{{ __('Semester: :a · Total Records: :b · Generated :c', ['a' => $semester, 'b' => $total, 'c' => $generated_at]) }}</p>
 </div>
 <div class="content">
   <div class="summary">
-    <div class="stat-card"><div class="val">{{ $total }}</div><div class="lbl">Total Records</div></div>
-    <div class="stat-card"><div class="val">{{ $present }}</div><div class="lbl">Present</div></div>
-    <div class="stat-card"><div class="val">{{ $total - $present }}</div><div class="lbl">Absent/Late</div></div>
-    <div class="stat-card"><div class="val">{{ $total > 0 ? round(($present/$total)*100,1) : 0 }}%</div><div class="lbl">Rate</div></div>
+    <div class="stat-card"><div class="val">{{ $total }}</div><div class="lbl">{{ __('Total Records') }}</div></div>
+    <div class="stat-card"><div class="val">{{ $present }}</div><div class="lbl">{{ __('Present') }}</div></div>
+    <div class="stat-card"><div class="val">{{ $total - $present }}</div><div class="lbl">{{ __('Absent/Late') }}</div></div>
+    <div class="stat-card"><div class="val">{{ $total > 0 ? round(($present/$total)*100,1) : 0 }}%</div><div class="lbl">{{ __('Rate') }}</div></div>
   </div>
 
-  <h2>Attendance Records</h2>
+  <h2>{{ __('Attendance Records') }}</h2>
   <table>
-    <thead><tr><th>#</th><th>Student</th><th>Course</th><th>Date</th><th>Status</th></tr></thead>
+    <thead><tr><th>#</th><th>{{ __('Student') }}</th><th>{{ __('Course') }}</th><th>{{ __('Date') }}</th><th>{{ __('Status') }}</th></tr></thead>
     <tbody>
       @foreach($records->take(80) as $i => $r)
       <tr>
@@ -45,12 +45,12 @@
         <td>{{ $r->student?->user?->name }}</td>
         <td>{{ $r->session?->course?->code }}</td>
         <td>{{ $r->session?->date?->format('d M Y') }}</td>
-        <td>{{ ucfirst($r->status) }}</td>
+        <td>{{ __(ucfirst($r->status)) }}</td>
       </tr>
       @endforeach
     </tbody>
   </table>
 </div>
-<div class="footer">UniCore University Information Management System · Confidential</div>
+<div class="footer">{{ __('UniCore University Information Management System · Confidential') }}</div>
 </body>
 </html>
