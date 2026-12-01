@@ -32,6 +32,7 @@ use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SchoolPortalController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\StudentPortalController;
+use App\Http\Controllers\ExamScheduleController;
 use App\Http\Controllers\StudentCardController;
 use App\Http\Controllers\StudentGroupController;
 use App\Http\Controllers\StudentImportController;
@@ -309,6 +310,8 @@ Route::middleware(['auth:sanctum', ReadOnlyDemo::class, RequirePasswordChange::c
         Route::put('/{id}/groups/{groupId}/remarks',   [TermExamController::class, 'saveRemarks'])->middleware('permission:grades.create');
         Route::get('/{id}/groups/{groupId}/results',   [TermExamController::class, 'results'])->middleware('permission:grades.read');
         Route::get('/{id}/groups/{groupId}/report-cards', [TermExamController::class, 'reportCards'])->middleware('permission:grades.read');
+        Route::get('/{id}/schedule',                   [ExamScheduleController::class, 'show'])->middleware('permission:grades.read');
+        Route::put('/{id}/schedule',                   [ExamScheduleController::class, 'save'])->middleware('permission:classes.manage');
         Route::get('/{id}/groups/{groupId}/admit-cards/roster', [StudentCardController::class, 'admitRoster'])->middleware('permission:grades.read');
         Route::get('/{id}/groups/{groupId}/admit-cards',  [StudentCardController::class, 'admitCards'])->middleware('permission:grades.read');
     });

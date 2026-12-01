@@ -25,6 +25,12 @@
   .subjects td { border: 1px solid #d1d5db; padding: 2px 4px; font-size: 8.5px; width: 33.3%; }
   .subjects .code { color: #6b7280; }
   .tag { font-size: 7px; color: #047857; }
+  .routine-wrap { border-collapse: collapse; }
+  .routine-wrap td.routine-col { width: 50%; vertical-align: top; border: none; padding: 0 2px; }
+  .routine td.r-date, .routine td.r-time, .routine td.r-subj { border: 1px solid #d1d5db; padding: 1.5px 3px; font-size: 8px; width: auto; }
+  .routine td.r-date { white-space: nowrap; font-weight: bold; color: #065f46; }
+  .routine td.r-time { white-space: nowrap; color: #4b5563; }
+  .routine .r-day { font-weight: normal; color: #6b7280; }
   .rules { margin-top: 6px; font-size: 7.8px; color: #4b5563; }
   .rules li { margin-left: 12px; margin-bottom: 1px; }
   .signs td { width: 50%; text-align: center; padding: 0 18px; }

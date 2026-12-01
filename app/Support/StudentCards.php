@@ -53,13 +53,18 @@ class StudentCards
     {
         $group->loadMissing('groupSubjects.subject', 'classLevel');
         $subjects = ExamResults::groupSubjects($group);
+        $schedule = $exam->schedules()->get()->keyBy('subject_id');
 
         $cards = $rows->map(fn ($r) => $r + [
+            // In exam-routine order when dates are set; subjects without a date come last
             'subjects' => ExamResults::subjectsFor($subjects, $r['member'])->map(fn ($s) => [
                 'code'      => $s->code,
                 'name'      => $s->name,
                 'is_fourth' => (bool) $s->is_optional,
-            ])->all(),
+                'date'      => $schedule->get($s->id)?->exam_date,
+                'start'     => $schedule->get($s->id)?->start,
+                'end'       => $schedule->get($s->id)?->end,
+            ])->sortBy(fn ($s) => $s['date'] ? $s['date']->format('Ymd') . ($s['start'] ?? '') : '99999999')->values()->all(),
             'photo' => self::photo($r['member']),
         ]);
 

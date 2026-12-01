@@ -21,7 +21,43 @@
   </tr>
 </table>
 
-@if (count($c['subjects']))
+@php
+  $hasRoutine = collect($c['subjects'])->contains(fn ($s) => ! empty($s['date']));
+  $locale = app()->getLocale();
+  // "10:00 AM"; in Bangla "সকাল 10:00" (the bn locale's own AM/PM words read oddly for exam times)
+  $clock = function ($t) use ($locale) {
+      if (! $t) return '';
+      $time = \Illuminate\Support\Carbon::createFromFormat('H:i', $t);
+      if ($locale !== 'bn') return $time->format('g:i A');
+      $part = match (true) { $time->hour < 12 => 'সকাল', $time->hour < 15 => 'দুপুর', $time->hour < 18 => 'বিকাল', default => 'সন্ধ্যা' };
+      return $part . ' ' . $time->format('g:i');
+  };
+@endphp
+@if ($hasRoutine)
+  {{-- Exam routine: two columns of date · time · subject, in date order --}}
+  <div class="subjects routine">
+    <div class="head">{{ __('Exam routine') }}</div>
+    @php $half = (int) ceil(count($c['subjects']) / 2); @endphp
+    <table class="routine-wrap">
+      <tr>
+        @foreach (array_chunk($c['subjects'], max(1, $half)) as $col)
+          <td class="routine-col">
+            <table>
+              @foreach ($col as $s)
+                <tr>
+                  <td class="r-date">@if ($s['date']){{ $s['date']->locale($locale)->translatedFormat('d M') }} <span class="r-day">({{ $s['date']->locale($locale)->translatedFormat('D') }})</span>@else — @endif</td>
+                  <td class="r-time">@if ($s['start']){{ $clock($s['start']) }}@if ($s['end'])–{{ $clock($s['end']) }}@endif @endif</td>
+                  <td class="r-subj">{{ __($s['name']) }} @if ($s['is_fourth'])<span class="tag">({{ __('4th') }})</span>@endif</td>
+                </tr>
+              @endforeach
+            </table>
+          </td>
+        @endforeach
+        @if (count($c['subjects']) <= 1)<td class="routine-col"></td>@endif
+      </tr>
+    </table>
+  </div>
+@elseif (count($c['subjects']))
   <div class="subjects">
     <div class="head">{{ __('Subjects') }}</div>
     <table>

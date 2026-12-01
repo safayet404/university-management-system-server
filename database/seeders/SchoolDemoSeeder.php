@@ -17,6 +17,7 @@ use App\Models\RoutineSlot;
 use App\Models\StudentGroup;
 use App\Models\StudentProfile;
 use App\Models\Subject;
+use App\Models\ExamSchedule;
 use App\Models\TermExam;
 use App\Models\User;
 use App\Support\Institution;
@@ -259,6 +260,31 @@ class SchoolDemoSeeder extends Seeder
     }
 
     /** A published exam with full marks and remarks, and one still being marked. */
+    /** School exams: one subject a day from the first day (Fridays off), 10 am to 1 pm; leftovers in the afternoons. */
+    private function examRoutines(Collection $exams): void
+    {
+        foreach ($exams as $exam) {
+            $day = $exam->starts_on->copy();
+            [$start, $end] = ['10:00', '13:00'];
+            foreach ($exam->subjects() as $subject) {
+                while ($day->isFriday()) {
+                    $day->addDay();
+                }
+                if ($exam->ends_on && $day->gt($exam->ends_on)) {
+                    if ($start === '14:30') {
+                        break;
+                    }
+                    [$day, $start, $end] = [$exam->starts_on->copy(), '14:30', '17:30'];
+                    while ($day->isFriday()) {
+                        $day->addDay();
+                    }
+                }
+                ExamSchedule::create(['term_exam_id' => $exam->id, 'subject_id' => $subject->id, 'exam_date' => $day->toDateString(), 'start_time' => $start, 'end_time' => $end]);
+                $day->addDay();
+            }
+        }
+    }
+
     private function exams(array $groups): void
     {
         $year = (string) now()->year;
@@ -282,6 +308,8 @@ class SchoolDemoSeeder extends Seeder
                 }
             }
         }
+
+        $this->examRoutines(collect($exams)->pluck(0)->filter(fn ($e) => $e->class_level_id));
 
         foreach ($exams as [$exam, $sections, $complete]) {
             foreach ($sections as $group) {
