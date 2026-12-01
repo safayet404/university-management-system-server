@@ -32,6 +32,7 @@ use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SchoolPortalController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\StudentPortalController;
+use App\Http\Controllers\StudentCardController;
 use App\Http\Controllers\StudentGroupController;
 use App\Http\Controllers\StudentImportController;
 use App\Http\Controllers\SubjectController;
@@ -284,6 +285,7 @@ Route::middleware(['auth:sanctum', ReadOnlyDemo::class, RequirePasswordChange::c
     Route::put('/class-periods',               [RoutineController::class, 'savePeriods'])->middleware('permission:classes.manage');
     Route::get('/student-groups/{id}/routine', [RoutineController::class, 'show'])->middleware('permission:classes.read');
     Route::put('/student-groups/{id}/routine', [RoutineController::class, 'save'])->middleware('permission:classes.manage');
+    Route::get('/student-groups/{id}/id-cards', [StudentCardController::class, 'idCards'])->middleware('permission:classes.read');
     Route::get('/routines/teachers/{facultyId}', [RoutineController::class, 'teacher'])->middleware('permission:classes.manage');
     Route::get('/me/teaching-routine',         [RoutineController::class, 'mine'])->middleware('permission:attendance.read');
 
@@ -307,6 +309,8 @@ Route::middleware(['auth:sanctum', ReadOnlyDemo::class, RequirePasswordChange::c
         Route::put('/{id}/groups/{groupId}/remarks',   [TermExamController::class, 'saveRemarks'])->middleware('permission:grades.create');
         Route::get('/{id}/groups/{groupId}/results',   [TermExamController::class, 'results'])->middleware('permission:grades.read');
         Route::get('/{id}/groups/{groupId}/report-cards', [TermExamController::class, 'reportCards'])->middleware('permission:grades.read');
+        Route::get('/{id}/groups/{groupId}/admit-cards/roster', [StudentCardController::class, 'admitRoster'])->middleware('permission:grades.read');
+        Route::get('/{id}/groups/{groupId}/admit-cards',  [StudentCardController::class, 'admitCards'])->middleware('permission:grades.read');
     });
 
     // Personal emails to one person (user, guardian or any address)
