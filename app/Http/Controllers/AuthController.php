@@ -61,6 +61,12 @@ class AuthController extends Controller
                     ->orWhere('employee_id', $identifier)
                     ->orWhere('student_id', $identifier))
                 ->first();
+
+            // Guardians sign in with their mobile number
+            if (! $user && ($phone = \App\Support\Phone::normalize($identifier))
+                && \Spatie\Permission\Models\Role::where('team_id', $institution->id)->where('name', 'guardian')->exists()) {
+                $user = \App\Support\GuardianAccounts::findByPhone($phone);
+            }
         }
 
         if (!$user || !Hash::check($request->password, $user->password)) {
@@ -313,6 +319,18 @@ class AuthController extends Controller
         ], 403);
     }
 
+    private function children(User $user): array
+    {
+        return $user->children()->with(['user', 'groupMembers' => fn ($q) => $q->where('status', 'active')->with('group.classLevel')])->get()
+            ->map(fn ($c) => [
+                'id'         => $c->id,
+                'name'       => $c->user?->name,
+                'student_id' => $c->student_id,
+                'group'      => $c->groupMembers->first()?->group?->display_name,
+                'relation'   => $c->pivot->relation,
+            ])->all();
+    }
+
     private function formatUser(User $user): array
     {
         return [
@@ -336,6 +354,8 @@ class AuthController extends Controller
             'is_platform_admin' => (bool) $user->is_platform_admin,
             'institution'   => $user->institution?->publicInfo(),
             'roles'         => $user->getRoleNames(),
+            // A guardian's children, to choose whose portal to see
+            'children'      => $user->institution_id && $user->hasRole('guardian') ? $this->children($user) : [],
             'permissions'   => $user->getAllPermissions()->pluck('name'),
         ];
     }

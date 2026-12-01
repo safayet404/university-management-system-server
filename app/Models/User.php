@@ -79,6 +79,26 @@ class User extends Authenticatable
         return $this->hasOne(StudentProfile::class);
     }
 
+    /** Students this guardian account looks after */
+    public function children()
+    {
+        return $this->belongsToMany(StudentProfile::class, 'guardian_students', 'guardian_user_id', 'student_profile_id')
+            ->withPivot('relation')->orderBy('student_profiles.id');
+    }
+
+    /** A student's own account, or a guardian of that student */
+    public function canViewStudent(int|string|null $studentProfileId): bool
+    {
+        if (! $studentProfileId) {
+            return false;
+        }
+        if ((int) $this->studentProfile?->id === (int) $studentProfileId) {
+            return true;
+        }
+
+        return $this->hasRole('guardian') && $this->children()->where('student_profiles.id', $studentProfileId)->exists();
+    }
+
     public function facultyProfile()
     {
         return $this->hasOne(FacultyProfile::class);

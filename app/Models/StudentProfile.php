@@ -55,6 +55,18 @@ class StudentProfile extends Model
         return $this->hasMany(Enrollment::class);
     }
 
+    /** Sections and batches (schools and coaching centres) */
+    public function groupMembers()
+    {
+        return $this->hasMany(GroupMember::class);
+    }
+
+    /** Guardian accounts looking after this student */
+    public function guardians()
+    {
+        return $this->belongsToMany(User::class, 'guardian_students', 'student_profile_id', 'guardian_user_id')->withPivot('relation');
+    }
+
     public function department()
     {
         return $this->belongsTo(Department::class);

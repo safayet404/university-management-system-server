@@ -205,6 +205,9 @@ class InstitutionSetup
             'communications.send',
         ]);
 
+        // Guardian: their children's portal (see GuardianAccounts)
+        Role::findOrCreate('guardian', 'web')->syncPermissions(GuardianAccounts::PERMISSIONS);
+
         // Applicant (external user applying for admission)
         $applicant = Role::findOrCreate('applicant', 'web');
         $applicant->syncPermissions([

@@ -50,6 +50,12 @@ class SchoolDemoSeederTest extends TestCase
         Sanctum::actingAs(User::where('email', 'student@unicore.edu')->first());
         $this->assertSame(36, count($this->getJson('/api/me/student/routine')->assertOk()->json('data.0.slots')));
 
+        // The demo guardian looks after the demo student and a sibling
+        $res = $this->postJson('/api/auth/login', ['login' => '01700000009', 'password' => 'password', 'institution' => 'demo'])->assertOk();
+        $this->assertSame(['guardian'], $res->json('user.roles'));
+        $this->assertCount(2, $res->json('user.children'));
+        $this->assertFalse($res->json('user.must_change_password'));
+
         // Running it again changes nothing
         $invoices = FeeInvoice::count();
         $this->seed(SchoolDemoSeeder::class);

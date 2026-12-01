@@ -7,6 +7,7 @@ use App\Http\Middleware\RequirePasswordChange;
 use App\Http\Middleware\UseUserInstitution;
 use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Http\Controllers\PlatformController;
+use App\Http\Controllers\GuardianAccountController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\RoutineController;
 use App\Http\Controllers\PermissionController;
@@ -269,6 +270,10 @@ Route::middleware(['auth:sanctum', UseUserInstitution::class, ReadOnlyDemo::clas
         Route::get('/{id}/import/template',     [StudentImportController::class, 'template'])->middleware('permission:classes.manage');
         Route::post('/{id}/import/preview',     [StudentImportController::class, 'preview'])->middleware('permission:classes.manage');
         Route::post('/{id}/import',             [StudentImportController::class, 'import'])->middleware('permission:classes.manage');
+        // Guardian logins of the section's students (also needs students.edit)
+        Route::get('/{id}/guardians',           [GuardianAccountController::class, 'index'])->middleware('permission:classes.manage');
+        Route::post('/{id}/guardians',          [GuardianAccountController::class, 'store'])->middleware(['permission:classes.manage', 'permission:students.edit']);
+        Route::post('/{id}/guardians/{userId}/password', [GuardianAccountController::class, 'resetPassword'])->middleware(['permission:classes.manage', 'permission:students.edit']);
         // Daily attendance (class teacher; see take-group-attendance gate)
         Route::get('/{id}/attendance',          [GroupAttendanceController::class, 'sheet'])->middleware('permission:attendance.create');
         Route::put('/{id}/attendance',          [GroupAttendanceController::class, 'save'])->middleware('permission:attendance.create');

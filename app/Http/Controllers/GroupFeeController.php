@@ -196,7 +196,7 @@ class GroupFeeController extends Controller
     {
         $payment = FeePayment::with(['invoice.group.classLevel', 'student.user', 'collectedBy'])->findOrFail($id);
         $user    = $request->user();
-        abort_unless($user->can('fees.read') || $user->can('fees.collect') || (int) $user->studentProfile?->id === (int) $payment->student_profile_id, 403);
+        abort_unless($user->can('fees.read') || $user->can('fees.collect') || $user->canViewStudent($payment->student_profile_id), 403);
 
         $invoice = $payment->invoice;
         $pdf = PdfDocument::make('fees.receipt', [

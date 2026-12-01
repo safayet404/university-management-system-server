@@ -174,8 +174,7 @@ class RoutineController extends Controller
     // GET /api/me/student/routine
     public function student(Request $request)
     {
-        $student = $request->user()->studentProfile;
-        abort_unless($student, 404, 'No student profile is linked to this account.');
+        $student = \App\Support\PortalStudent::resolve($request);
 
         $groups = GroupMember::with('group.classLevel')
             ->where('student_profile_id', $student->id)->where('status', 'active')

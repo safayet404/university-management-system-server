@@ -78,8 +78,40 @@ class SchoolDemoSeeder extends Seeder
         if (Institution::isSchool()) {
             $this->routines($groups);
         }
+        $this->guardian($demoStudent, $groups);
 
         $this->command?->info('✅ SchoolDemoSeeder: ' . count($groups) . ' ' . (Institution::isSchool() ? 'sections' : 'batches') . ' with attendance, exams and fees');
+    }
+
+    /**
+     * The demo guardian (guardian@unicore.edu, or mobile 01700000009) looks
+     * after the demo student and a younger sibling in another section
+     */
+    private function guardian(StudentProfile $demoStudent, array $groups): void
+    {
+        $sibling = GroupMember::where('student_group_id', end($groups)->id)
+            ->where('student_profile_id', '!=', $demoStudent->id)->orderBy('roll_number')->first()?->student;
+
+        foreach (array_filter([$demoStudent, $sibling]) as $child) {
+            $child->update(['guardian_name' => 'Abdul Karim', 'guardian_relation' => 'Father', 'guardian_phone' => '01700000009']);
+            \App\Support\GuardianAccounts::forStudent($child);
+        }
+
+        // Everyone else's guardian has a name and mobile number, but no login yet
+        $names = ['Abdur Rahman', 'Nasima Begum', 'Mizanur Rahman', 'Shahnaz Parvin', 'Kamal Hossain', 'Rokeya Khatun', 'Jahangir Alam', 'Salma Akter'];
+        StudentProfile::whereNotIn('id', array_map(fn ($c) => $c->id, array_filter([$demoStudent, $sibling])))
+            ->whereNull('guardian_phone')->orderBy('id')->get()
+            ->each(fn ($st, $i) => $st->update([
+                'guardian_name'     => $names[$i % count($names)],
+                'guardian_relation' => $i % 2 ? 'Mother' : 'Father',
+                'guardian_phone'    => '0181' . str_pad((string) (1000000 + $st->id), 7, '0', STR_PAD_LEFT),
+            ]));
+
+        \App\Support\GuardianAccounts::findByPhone('01700000009')?->update([
+            'email'                => 'guardian@unicore.edu',
+            'password'             => config('app.seed_password'),
+            'must_change_password' => false,
+        ]);
     }
 
     /** @return StudentGroup[] */
