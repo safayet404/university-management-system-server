@@ -261,11 +261,11 @@ class SchoolDemoSeeder extends Seeder
 
     /** A published exam with full marks and remarks, and one still being marked. */
     /** School exams: one subject a day from the first day (Fridays off), 10 am to 1 pm; leftovers in the afternoons. */
-    private function examRoutines(Collection $exams): void
+    private function examRoutines(Collection $exams, array $time = ['10:00', '13:00']): void
     {
         foreach ($exams as $exam) {
             $day = $exam->starts_on->copy();
-            [$start, $end] = ['10:00', '13:00'];
+            [$start, $end] = $time;
             foreach ($exam->subjects() as $subject) {
                 while ($day->isFriday()) {
                     $day->addDay();
@@ -310,6 +310,16 @@ class SchoolDemoSeeder extends Seeder
         }
 
         $this->examRoutines(collect($exams)->pluck(0)->filter(fn ($e) => $e->class_level_id));
+
+        // A coming class test (no marks yet), so the portal shows an exam routine
+        if (Institution::isSchool()) {
+            $tests = collect($groups)->pluck('class_level_id')->unique()->map(fn ($levelId) => TermExam::create([
+                'name' => 'Class Test', 'kind' => 'class_test', 'academic_year' => $year, 'class_level_id' => $levelId, 'full_marks' => 20,
+                'starts_on' => now()->addDays(5)->toDateString(), 'ends_on' => now()->addDays(14)->toDateString(),
+                'status' => 'draft', 'created_by' => $this->admin->id,
+            ]));
+            $this->examRoutines($tests, ['10:00', '11:00']);
+        }
 
         foreach ($exams as [$exam, $sections, $complete]) {
             foreach ($sections as $group) {

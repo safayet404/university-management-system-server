@@ -30,6 +30,9 @@ class SchoolPortalController extends Controller
             ->whereHas('attendance', fn ($q) => $q->whereDate('date', today()))
             ->value('status');
         $latest  = collect($this->results($student))->first();
+        $nextPaper = collect($this->routines($student))
+            ->flatMap(fn ($r) => collect($r['papers'])->map(fn ($p) => $p + ['exam' => $r['exam']['name']]))
+            ->first(fn ($p) => $p['date'] >= today()->toDateString());
         $dues    = FeeInvoice::where('student_profile_id', $student->id)->whereIn('status', ['unpaid', 'partial', 'overdue'])->get();
 
         return response()->json(['success' => true, 'data' => [
@@ -38,6 +41,7 @@ class SchoolPortalController extends Controller
             'groups'     => $groups->map(fn ($m) => $this->groupSummary($m))->values(),
             'attendance' => ['today' => $today, 'month' => $month['summary']],
             'latest_result' => $latest,
+            'next_paper' => $nextPaper,
             'fees'       => [
                 'due'       => round($dues->sum(fn ($i) => max(0, $i->due_amount)), 2),
                 'invoices'  => $dues->count(),
@@ -84,6 +88,12 @@ class SchoolPortalController extends Controller
     public function examResults()
     {
         return response()->json(['success' => true, 'data' => $this->results($this->student())]);
+    }
+
+    // GET /api/me/student/exam-routines
+    public function examRoutines()
+    {
+        return response()->json(['success' => true, 'data' => $this->routines($this->student())]);
     }
 
     // GET /api/me/student/exam-results/{examId}/report-card
@@ -161,6 +171,53 @@ class SchoolPortalController extends Controller
                 'percent' => $counted ? (int) round((($counts['present'] ?? 0) + ($counts['late'] ?? 0)) / $counted * 100) : null,
             ],
         ];
+    }
+
+    /**
+     * Routines of the exams the student still has to sit (unpublished, last paper today or later),
+     * with only the student's own subjects, in date order; the soonest exam first.
+     */
+    private function routines(StudentProfile $student): array
+    {
+        $out = [];
+        foreach ($this->memberships($student)->load('group.groupSubjects.subject') as $member) {
+            $group = $member->group;
+            $exams = TermExam::with(['schedules'])
+                ->where('status', '!=', 'published')
+                ->whereHas('schedules')
+                ->where(fn ($q) => $group->kind === 'batch'
+                    ? $q->where('student_group_id', $group->id)
+                    : $q->where('class_level_id', $group->class_level_id)->where('academic_year', $group->academic_year))
+                ->get()
+                ->filter(fn ($e) => $e->covers($group));
+
+            $subjects = ExamResults::subjectsFor(ExamResults::groupSubjects($group), $member)->keyBy('id');
+            foreach ($exams as $exam) {
+                $papers = $exam->schedules
+                    ->filter(fn ($s) => $subjects->has($s->subject_id))
+                    ->sortBy(fn ($s) => $s->exam_date->format('Ymd') . $s->start)
+                    ->map(fn ($s) => [
+                        'date'      => $s->exam_date->toDateString(),
+                        'start'     => $s->start,
+                        'end'       => $s->end,
+                        'subject'   => $subjects[$s->subject_id]->name,
+                        'code'      => $subjects[$s->subject_id]->code,
+                        'is_fourth' => (bool) $subjects[$s->subject_id]->is_optional,
+                    ])->values();
+                if ($papers->isEmpty() || $papers->last()['date'] < today()->toDateString()) {
+                    continue;
+                }
+                $out[] = [
+                    'exam'     => ['id' => $exam->id, 'name' => $exam->name, 'starts_on' => $exam->starts_on?->toDateString(), 'ends_on' => $exam->ends_on?->toDateString()],
+                    'group'    => $group->display_name,
+                    'papers'   => $papers->all(),
+                    'unset'    => $subjects->count() - $papers->count(),   // subjects with no date yet
+                ];
+            }
+        }
+        usort($out, fn ($a, $b) => strcmp($a['papers'][0]['date'], $b['papers'][0]['date']));
+
+        return $out;
     }
 
     /** The student's rows of every published exam of their current groups, newest first. */

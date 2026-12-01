@@ -76,6 +76,7 @@ Route::middleware(['auth:sanctum', ReadOnlyDemo::class, RequirePasswordChange::c
         Route::get('/daily-attendance', [SchoolPortalController::class, 'dailyAttendance'])->middleware('permission:attendance.own');
         Route::get('/exam-results',     [SchoolPortalController::class, 'examResults'])->middleware('permission:grades.own');
         Route::get('/exam-results/{examId}/report-card', [SchoolPortalController::class, 'reportCard'])->middleware('permission:grades.own');
+        Route::get('/exam-routines',    [SchoolPortalController::class, 'examRoutines'])->middleware('permission:grades.own');
         Route::get('/routine',          [RoutineController::class, 'student'])->middleware('permission:grades.own');
     });
 

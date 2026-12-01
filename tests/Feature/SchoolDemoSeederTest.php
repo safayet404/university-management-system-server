@@ -30,6 +30,9 @@ class SchoolDemoSeederTest extends TestCase
         $this->assertSame('Half Yearly Exam', $overview['latest_result']['exam']['name']);
         $this->assertNotNull($overview['latest_result']['result']['gpa']);
         $this->get('/api/me/student/exam-results/' . $overview['latest_result']['exam']['id'] . '/report-card')->assertOk();
+        // A coming class test with a routine shows up as the next paper
+        $this->assertSame('Class Test', $overview['next_paper']['exam']);
+        $this->assertNotEmpty($this->getJson('/api/me/student/exam-routines')->json('data.0.papers'));
 
         // The demo teacher is class teacher of 6 A and teaches Mathematics
         Sanctum::actingAs(User::where('email', 'faculty@unicore.edu')->first());

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\ExamSchedule;
+use App\Models\StudentProfile;
 use App\Models\Subject;
 use App\Support\StudentCards;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -100,5 +101,36 @@ class ExamScheduleTest extends TestCase
         $rendered = view('cards.admit-card', $view + ['mpdf' => false, 'pdfFont' => 'DejaVu Sans'])->render();
         $this->assertStringNotContainsString('Exam routine', $rendered);
         $this->assertStringContainsString('Subjects', $rendered);
+    }
+
+    public function test_students_see_the_routine_of_their_coming_exams_with_their_own_subjects(): void
+    {
+        $this->exam->update(['starts_on' => today()->addDay(), 'ends_on' => today()->addDays(10)]);
+        foreach ([['Math', 3, '14:00'], ['Bangla', 1, '10:00'], ['Agri', 5, '10:00']] as [$name, $days, $start]) {
+            ExamSchedule::create(['term_exam_id' => $this->exam->id, 'subject_id' => $this->subject($name), 'exam_date' => today()->addDays($days), 'start_time' => $start, 'end_time' => '17:00']);
+        }
+
+        $roll2 = StudentProfile::find($this->ids[2])->user->assignRole('student');
+        Sanctum::actingAs($roll2);
+        $routines = $this->getJson('/api/me/student/exam-routines')->assertOk()->json('data');
+        $this->assertCount(1, $routines);
+        $this->assertSame(['Bangla', 'Math'], array_column($routines[0]['papers'], 'subject'));   // no Agri: not their 4th subject
+        $this->assertSame('14:00', $routines[0]['papers'][1]['start']);
+
+        $next = $this->getJson('/api/me/student/overview-school')->json('data.next_paper');
+        $this->assertSame('Bangla', $next['subject']);
+        $this->assertSame($this->exam->name, $next['exam']);
+
+        // Roll 1 sits Agri as the 4th subject
+        Sanctum::actingAs(StudentProfile::find($this->ids[1])->user->assignRole('student'));
+        $this->assertSame(['Bangla', 'Math', 'Agri'], array_column($this->getJson('/api/me/student/exam-routines')->json('data.0.papers'), 'subject'));
+
+        // Published or finished exams drop off
+        $this->exam->update(['status' => 'published']);
+        $this->assertSame([], $this->getJson('/api/me/student/exam-routines')->json('data'));
+        $this->exam->update(['status' => 'draft']);
+        ExamSchedule::query()->update(['exam_date' => today()->subDay()]);
+        $this->assertSame([], $this->getJson('/api/me/student/exam-routines')->json('data'));
+        $this->assertNull($this->getJson('/api/me/student/overview-school')->json('data.next_paper'));
     }
 }
