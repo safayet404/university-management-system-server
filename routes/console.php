@@ -72,3 +72,18 @@ Artisan::command('demo:reseed-groups {institution}', function (string $instituti
     \App\Support\Institution::run($model, fn () => app(\Database\Seeders\SchoolDemoSeeder::class)
         ->setContainer(app())->setCommand($this)->__invoke());
 })->purpose('Re-seed the sections/batches part of a school or coaching demo');
+
+// Clears the university-only student fields (department, program, semester,
+// CGPA, graduated/on-leave) that the base demo seed gave a school or coaching
+// demo. Newer seeds do this by themselves.
+//   php artisan demo:tidy-students demo-school
+Artisan::command('demo:tidy-students {institution}', function (string $institution) {
+    $model = \App\Models\Institution::where('slug', $institution)->first();
+    if (! $model || ! $model->is_demo || $model->type === 'university') {
+        $this->error("\"{$institution}\" is not a school or coaching demo institution. Nothing was changed.");
+        return 1;
+    }
+
+    $count = \App\Support\Institution::run($model, fn () => \Database\Seeders\SchoolDemoSeeder::tidyStudents());
+    $this->info("{$model->name}: {$count} students tidied.");
+})->purpose('Clear university-only fields from a school or coaching demo\'s students');

@@ -49,6 +49,7 @@ class SchoolDemoSeeder extends Seeder
         if (Institution::isUniversity()) {
             return;
         }
+        self::tidyStudents();
         if (StudentGroup::withTrashed()->exists()) {
             $this->command?->warn('SchoolDemoSeeder skipped: sections or batches already exist.');
             return;
@@ -81,6 +82,20 @@ class SchoolDemoSeeder extends Seeder
         $this->guardian($demoStudent, $groups);
 
         $this->command?->info('✅ SchoolDemoSeeder: ' . count($groups) . ' ' . (Institution::isSchool() ? 'sections' : 'batches') . ' with attendance, exams and fees');
+    }
+
+    /**
+     * The base seeders give every student university fields (department,
+     * program, semester, CGPA, graduated/on-leave). Schools and coaching
+     * centres don't use them: clear them and make everyone a regular student.
+     */
+    public static function tidyStudents(): int
+    {
+        return StudentProfile::query()->update([
+            'department_id' => null, 'program_id' => null, 'semester' => null, 'cgpa' => null,
+            'batch' => null, 'section' => null, 'completed_credits' => 0, 'expected_graduation' => null,
+            'actual_graduation' => null, 'academic_status' => 'regular',
+        ]);
     }
 
     /**

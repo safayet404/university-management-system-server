@@ -25,7 +25,7 @@ class StudentController extends Controller
     {
         self::logVisit('students', 'list', 'visited', 'Visited students list');
 
-        $query = StudentProfile::with(['user', 'department', 'program'])
+        $query = StudentProfile::with(['user', 'department', 'program', ...self::groupRelation()])
             ->latest();
 
         if ($request->filled('search')) {
@@ -45,6 +45,9 @@ class StudentController extends Controller
         if ($request->filled('academic_status')) $query->where('academic_status', $request->academic_status);
         if ($request->filled('batch'))           $query->where('batch', $request->batch);
         if ($request->filled('semester'))        $query->where('semester', $request->semester);
+        if ($request->filled('student_group_id')) {
+            $query->whereHas('groupMembers', fn ($q) => $q->where('status', 'active')->where('student_group_id', $request->student_group_id));
+        }
 
         $students = $query->paginate($request->get('per_page', 15));
 
@@ -62,7 +65,7 @@ class StudentController extends Controller
     // ── GET /api/students/{id} ────────────────────────────────
     public function show($id)
     {
-        $student = StudentProfile::with(['user', 'department', 'program'])->findOrFail($id);
+        $student = StudentProfile::with(['user', 'department', 'program', ...self::groupRelation()])->findOrFail($id);
         self::logVisit('students', 'view', 'visited', "Viewed student: {$student->user->name}", [], [], StudentProfile::class, $student->id);
         return response()->json(['success' => true, 'data' => $this->formatStudent($student, true)]);
     }
@@ -236,6 +239,14 @@ class StudentController extends Controller
     }
 
     // ── Helper ────────────────────────────────────────────────
+    /** Schools and coaching centres show each student's section/batch and roll */
+    private static function groupRelation(): array
+    {
+        return Institution::isUniversity() ? [] : [
+            'groupMembers' => fn ($q) => $q->where('status', 'active')->with('group.classLevel'),
+        ];
+    }
+
     private function formatStudent(StudentProfile $s, bool $detailed = false): array
     {
         $data = [
@@ -258,6 +269,17 @@ class StudentController extends Controller
             'cgpa'            => $s->cgpa,
             'admission_date'  => $s->admission_date?->format('Y-m-d'),
         ];
+
+        if ($s->relationLoaded('groupMembers')) {
+            $data['groups'] = $s->groupMembers->filter(fn ($m) => $m->group)->map(fn ($m) => [
+                'id'          => $m->group->id,
+                'kind'        => $m->group->kind,
+                'name'        => $m->group->name,
+                'class_level' => $m->group->classLevel?->name,
+                'roll'        => $m->roll_number,
+            ])->values();
+            $data['guardian_phone'] = $s->guardian_phone;
+        }
 
         if ($detailed) {
             $data = array_merge($data, [
