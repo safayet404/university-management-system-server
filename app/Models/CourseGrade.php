@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class CourseGrade extends Model
 {
+    use \App\Models\Concerns\BelongsToInstitution;
     protected $fillable = [
         'enrollment_id', 'course_id', 'student_profile_id',
         'semester', 'academic_year', 'total_marks',

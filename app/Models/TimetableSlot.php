@@ -8,6 +8,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
 
 class TimetableSlot extends Model
 {
+    use \App\Models\Concerns\BelongsToInstitution;
     use LogsActivity;
 
     protected $fillable = [

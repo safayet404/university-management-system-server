@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Notification extends Model
 {
+    use \App\Models\Concerns\BelongsToInstitution;
     use SoftDeletes;
 
     protected $fillable = [

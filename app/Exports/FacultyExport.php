@@ -22,9 +22,10 @@ class FacultyExport implements FromQuery, WithHeadings, WithMapping, ShouldAutoS
         return $query;
     }
 
+    /** Column names in the interface language (Accept-Language) */
     public function headings(): array
     {
-        return ['Employee ID', 'Name', 'Email', 'Phone', 'Gender', 'Department', 'Designation', 'Employment Type', 'Specialization', 'Highest Degree', 'Publications', 'Joining Date', 'Status'];
+        return array_map(fn ($c) => __($c), ['Employee ID', 'Name', 'Email', 'Phone', 'Gender', 'Department', 'Designation', 'Employment Type', 'Specialization', 'Highest Degree', 'Publications', 'Joining Date', 'Status']);
     }
 
     public function map($f): array
@@ -34,15 +35,15 @@ class FacultyExport implements FromQuery, WithHeadings, WithMapping, ShouldAutoS
             $f->user?->name,
             $f->user?->email,
             $f->user?->phone,
-            $f->user?->gender,
+            $f->user?->gender ? __(ucfirst($f->user->gender)) : null,
             $f->department?->name,
             $f->designation,
-            $f->employment_type,
+            $f->employment_type ? __(ucfirst(str_replace('_', ' ', $f->employment_type))) : null,
             $f->specialization,
             $f->highest_degree,
             $f->publications_count,
             $f->joining_date?->format('Y-m-d'),
-            $f->employment_status,
+            $f->employment_status ? __(ucfirst(str_replace('_', ' ', $f->employment_status))) : null,
         ];
     }
 

@@ -20,6 +20,11 @@ trait LogsPageVisit
         $modelType = null,
         $modelId = null
     ): void {
+        // The activity log is per institution; platform admin actions are not logged there
+        if (! \App\Support\Institution::id()) {
+            return;
+        }
+
         $ua      = Request::userAgent() ?? '';
         $browser = self::parseBrowser($ua);
         $device  = self::parseDevice($ua);

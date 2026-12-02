@@ -166,10 +166,8 @@ class StudentPortalController extends Controller
 
     private function student(): StudentProfile
     {
-        $student = auth()->user()->studentProfile;
-        abort_unless($student, 404, 'No student profile is linked to this account.');
-
-        return $student;
+        // Own profile, or the chosen child of a guardian
+        return \App\Support\PortalStudent::resolve();
     }
 
     // Publishing grades moves an enrollment to "completed"; it still belongs to this term

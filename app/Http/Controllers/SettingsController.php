@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Setting;
 use App\Traits\LogsPageVisit;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 
 class SettingsController extends Controller
 {
@@ -55,7 +54,7 @@ class SettingsController extends Controller
             $setting = Setting::where('group', $group)->where('key', $key)->first();
             if ($setting) {
                 $setting->update(['value' => is_bool($value) ? ($value ? '1' : '0') : $value]);
-                Cache::forget("setting:{$key}");
+                \App\Models\Setting::forget($key);
                 $updated++;
             }
         }

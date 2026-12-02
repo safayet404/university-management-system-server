@@ -7,9 +7,9 @@ Dear {{ $recipientName }},
 
 Regards,<br>
 **{{ $sender->name }}**<br>
-{{ config('app.name') }}
+{{ \App\Support\Institution::name() }}
 
 <x-mail::subcopy>
-This message was sent by {{ $sender->name }} through {{ config('app.name') }}. Replying will reach {{ $sender->email }} directly.
+This message was sent by {{ $sender->name }} through {{ \App\Support\Institution::name() }}. Replying will reach {{ $sender->email }} directly.
 </x-mail::subcopy>
 </x-mail::message>

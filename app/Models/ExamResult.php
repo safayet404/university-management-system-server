@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class ExamResult extends Model
 {
+    use \App\Models\Concerns\BelongsToInstitution;
     protected $fillable = [
         'exam_id', 'student_profile_id', 'marks_obtained',
         'grade_point', 'grade_letter', 'is_absent', 'remarks',

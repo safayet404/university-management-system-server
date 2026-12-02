@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 /** A school section or a coaching batch. */
 class StudentGroup extends Model
 {
+    use \App\Models\Concerns\BelongsToInstitution;
     use SoftDeletes;
 
     protected $fillable = [

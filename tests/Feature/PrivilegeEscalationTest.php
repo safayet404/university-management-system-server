@@ -85,11 +85,14 @@ class PrivilegeEscalationTest extends TestCase
         $this->assertDatabaseMissing('roles', ['name' => 'super-admin-copy']);
     }
 
-    public function test_admin_cannot_rename_a_permission_they_lack(): void
+    public function test_institution_admins_cannot_change_the_shared_permission_list(): void
     {
         $settingsEdit = Permission::findByName('settings.edit', 'web');
 
-        $this->putJson("/api/permissions/{$settingsEdit->id}", ['name' => 'settings.edit-renamed'])->assertForbidden();
+        // Every institution uses the same permissions: only the platform may change them
+        $this->putJson("/api/permissions/{$settingsEdit->id}", ['name' => 'settings.edit-renamed'])->assertNotFound();
+        $this->putJson("/api/platform/permissions/{$settingsEdit->id}", ['name' => 'settings.edit-renamed'])->assertForbidden();
+        $this->assertDatabaseHas('permissions', ['name' => 'settings.edit']);
     }
 
     public function test_admin_can_still_manage_ordinary_users_and_roles(): void

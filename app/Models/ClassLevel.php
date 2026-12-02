@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class ClassLevel extends Model
 {
+    use \App\Models\Concerns\BelongsToInstitution;
     protected $fillable = ['name', 'code', 'stage', 'sort_order', 'grading', 'has_streams'];
 
     protected $casts = ['has_streams' => 'boolean'];

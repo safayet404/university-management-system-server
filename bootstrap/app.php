@@ -15,6 +15,11 @@ return Application::configure(basePath: dirname(__DIR__))
         // Add CORS as global middleware (runs before everything)
         $middleware->prepend(HandleCors::class);
 
+        // Bangla API messages when the app sends Accept-Language: bn
+        $middleware->prependToGroup('api', \App\Http\Middleware\TranslateApiMessages::class);
+        // ...ahead of auth, so "Unauthenticated." is translated as well
+        $middleware->prependToPriorityList(\Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class, \App\Http\Middleware\TranslateApiMessages::class);
+
         $middleware->alias([
             'role'               => \Spatie\Permission\Middleware\RoleMiddleware::class,
             'permission'         => \Spatie\Permission\Middleware\PermissionMiddleware::class,

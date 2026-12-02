@@ -189,7 +189,7 @@ class GradeController extends Controller
     {
         // Students (grades.own) may only view their own grades
         $user = auth()->user();
-        abort_unless($user->can('grades.read') || (int) $user->studentProfile?->id === (int) $id, 403, 'You can only view your own grades.');
+        abort_unless($user->can('grades.read') || $user->canViewStudent($id), 403, 'You can only view your own grades.');
 
         $student = StudentProfile::with('user')->findOrFail($id);
         $grades  = CourseGrade::with('course.department')

@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 /** A school term exam (per class) or a coaching model test (per batch). */
 class TermExam extends Model
 {
+    use \App\Models\Concerns\BelongsToInstitution;
     public const KINDS = ['half_yearly', 'annual', 'pre_test', 'test', 'class_test', 'model_test', 'weekly_test', 'monthly_test'];
 
     protected $fillable = [
@@ -24,6 +25,7 @@ class TermExam extends Model
     public function batch()      { return $this->belongsTo(StudentGroup::class, 'student_group_id'); }
     public function marks()      { return $this->hasMany(ExamMark::class); }
     public function remarks()    { return $this->hasMany(ExamRemark::class); }
+    public function schedules()  { return $this->hasMany(ExamSchedule::class); }
 
     public function isPublished(): bool { return $this->status === 'published'; }
 
@@ -47,6 +49,14 @@ class TermExam extends Model
         return $this->student_group_id
             ? (int) $group->id === (int) $this->student_group_id
             : $group->kind === 'section' && (int) $group->class_level_id === (int) $this->class_level_id && $group->academic_year === $this->academic_year;
+    }
+
+    /** Every subject sat in this exam: those of all its sections (or its batch), in display order. */
+    public function subjects()
+    {
+        return $this->groups()->load('groupSubjects.subject')
+            ->flatMap(fn ($g) => $g->groupSubjects->pluck('subject'))
+            ->filter()->unique('id')->sortBy([['sort_order', 'asc'], ['name', 'asc']])->values();
     }
 
     /** Full and pass marks for a subject in this exam. */

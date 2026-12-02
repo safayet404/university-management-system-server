@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class ExamMark extends Model
 {
+    use \App\Models\Concerns\BelongsToInstitution;
     protected $fillable = ['term_exam_id', 'student_profile_id', 'subject_id', 'marks', 'is_absent', 'entered_by'];
 
     protected $casts = ['marks' => 'float', 'is_absent' => 'boolean'];

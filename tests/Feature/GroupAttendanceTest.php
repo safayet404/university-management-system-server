@@ -28,7 +28,7 @@ class GroupAttendanceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['app.institution_type' => 'school']);
+        $this->useInstitutionType('school');
         $this->seed(RolesPermissionsSeeder::class);
         $this->seed(SchoolStructureSeeder::class);
 
@@ -131,7 +131,8 @@ class GroupAttendanceTest extends TestCase
 
     public function test_monthly_report_counts_late_as_attended_and_leaves_out_leave(): void
     {
-        $start = today()->startOfMonth();
+        // On the 1st, the 2nd day of this month is still in the future: use last month
+        $start = today()->day === 1 ? today()->subMonthNoOverflow()->startOfMonth() : today()->startOfMonth();
         $this->take($start->toDateString(), ['present', 'absent', 'leave'])->assertOk();
         $this->take($start->copy()->addDay()->toDateString(), ['late', 'absent', 'leave'])->assertOk();
 

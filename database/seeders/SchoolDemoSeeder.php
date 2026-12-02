@@ -11,10 +11,13 @@ use App\Models\FacultyProfile;
 use App\Models\FeeInvoice;
 use App\Models\FeePayment;
 use App\Models\GroupMember;
+use App\Models\ClassPeriod;
 use App\Models\GroupSubject;
+use App\Models\RoutineSlot;
 use App\Models\StudentGroup;
 use App\Models\StudentProfile;
 use App\Models\Subject;
+use App\Models\ExamSchedule;
 use App\Models\TermExam;
 use App\Models\User;
 use App\Support\Institution;
@@ -72,8 +75,43 @@ class SchoolDemoSeeder extends Seeder
             $this->fees($group);
         }
         $this->exams($groups);
+        if (Institution::isSchool()) {
+            $this->routines($groups);
+        }
+        $this->guardian($demoStudent, $groups);
 
         $this->command?->info('✅ SchoolDemoSeeder: ' . count($groups) . ' ' . (Institution::isSchool() ? 'sections' : 'batches') . ' with attendance, exams and fees');
+    }
+
+    /**
+     * The demo guardian (guardian@unicore.edu, or mobile 01700000009) looks
+     * after the demo student and a younger sibling in another section
+     */
+    private function guardian(StudentProfile $demoStudent, array $groups): void
+    {
+        $sibling = GroupMember::where('student_group_id', end($groups)->id)
+            ->where('student_profile_id', '!=', $demoStudent->id)->orderBy('roll_number')->first()?->student;
+
+        foreach (array_filter([$demoStudent, $sibling]) as $child) {
+            $child->update(['guardian_name' => 'Abdul Karim', 'guardian_relation' => 'Father', 'guardian_phone' => '01700000009']);
+            \App\Support\GuardianAccounts::forStudent($child);
+        }
+
+        // Everyone else's guardian has a name and mobile number, but no login yet
+        $names = ['Abdur Rahman', 'Nasima Begum', 'Mizanur Rahman', 'Shahnaz Parvin', 'Kamal Hossain', 'Rokeya Khatun', 'Jahangir Alam', 'Salma Akter'];
+        StudentProfile::whereNotIn('id', array_map(fn ($c) => $c->id, array_filter([$demoStudent, $sibling])))
+            ->whereNull('guardian_phone')->orderBy('id')->get()
+            ->each(fn ($st, $i) => $st->update([
+                'guardian_name'     => $names[$i % count($names)],
+                'guardian_relation' => $i % 2 ? 'Mother' : 'Father',
+                'guardian_phone'    => '0181' . str_pad((string) (1000000 + $st->id), 7, '0', STR_PAD_LEFT),
+            ]));
+
+        \App\Support\GuardianAccounts::findByPhone('01700000009')?->update([
+            'email'                => 'guardian@unicore.edu',
+            'password'             => config('app.seed_password'),
+            'must_change_password' => false,
+        ]);
     }
 
     /** @return StudentGroup[] */
@@ -167,6 +205,42 @@ class SchoolDemoSeeder extends Seeder
     }
 
     /** Daily attendance from the start of last month to today (no Fridays), most students present. */
+    /**
+     * A bell schedule (six periods and a tiffin break) and a weekly routine for
+     * each section, without putting any teacher in two classes at once.
+     */
+    private function routines(array $groups): void
+    {
+        if (ClassPeriod::count() === 0) {
+            $times = [['1st period', '08:00', '08:40'], ['2nd period', '08:40', '09:20'], ['3rd period', '09:20', '10:00'],
+                ['Tiffin break', '10:00', '10:20', true], ['4th period', '10:20', '11:00'], ['5th period', '11:00', '11:40'], ['6th period', '11:40', '12:20']];
+            foreach ($times as $i => $t) {
+                ClassPeriod::create(['name' => $t[0], 'start_time' => "{$t[1]}:00", 'end_time' => "{$t[2]}:00", 'is_break' => $t[3] ?? false, 'sort_order' => $i]);
+            }
+        }
+
+        $periods = ClassPeriod::where('is_break', false)->orderBy('start_time')->get();
+        $busy = [];
+        foreach (['saturday', 'sunday', 'monday', 'tuesday', 'wednesday', 'thursday'] as $d => $day) {
+            foreach ($periods as $p => $period) {
+                foreach ($groups as $k => $group) {
+                    $subjects = $group->groupSubjects()->with('subject')->get()->filter(fn ($gs) => ! $gs->subject?->is_optional)->values();
+                    $n = $subjects->count();
+                    for ($try = 0; $try < $n; $try++) {
+                        $gs = $subjects[($d + $p * 2 + $k + $try) % $n];
+                        if ($gs->faculty_profile_id && isset($busy["{$day}-{$period->id}-{$gs->faculty_profile_id}"])) continue;
+                        $busy["{$day}-{$period->id}-{$gs->faculty_profile_id}"] = true;
+                        RoutineSlot::create([
+                            'student_group_id' => $group->id, 'class_period_id' => $period->id, 'day' => $day,
+                            'subject_id' => $gs->subject_id, 'faculty_profile_id' => $gs->faculty_profile_id, 'room' => (string) (101 + $k),
+                        ]);
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
     private function attendance(StudentGroup $group): void
     {
         $members = $group->activeMembers()->pluck('student_profile_id');
@@ -218,6 +292,31 @@ class SchoolDemoSeeder extends Seeder
     }
 
     /** A published exam with full marks and remarks, and one still being marked. */
+    /** School exams: one subject a day from the first day (Fridays off), 10 am to 1 pm; leftovers in the afternoons. */
+    private function examRoutines(Collection $exams, array $time = ['10:00', '13:00']): void
+    {
+        foreach ($exams as $exam) {
+            $day = $exam->starts_on->copy();
+            [$start, $end] = $time;
+            foreach ($exam->subjects() as $subject) {
+                while ($day->isFriday()) {
+                    $day->addDay();
+                }
+                if ($exam->ends_on && $day->gt($exam->ends_on)) {
+                    if ($start === '14:30') {
+                        break;
+                    }
+                    [$day, $start, $end] = [$exam->starts_on->copy(), '14:30', '17:30'];
+                    while ($day->isFriday()) {
+                        $day->addDay();
+                    }
+                }
+                ExamSchedule::create(['term_exam_id' => $exam->id, 'subject_id' => $subject->id, 'exam_date' => $day->toDateString(), 'start_time' => $start, 'end_time' => $end]);
+                $day->addDay();
+            }
+        }
+    }
+
     private function exams(array $groups): void
     {
         $year = (string) now()->year;
@@ -240,6 +339,18 @@ class SchoolDemoSeeder extends Seeder
                         'created_by' => $this->admin->id]), collect([$batch]), $n === 1];
                 }
             }
+        }
+
+        $this->examRoutines(collect($exams)->pluck(0)->filter(fn ($e) => $e->class_level_id));
+
+        // A coming class test (no marks yet), so the portal shows an exam routine
+        if (Institution::isSchool()) {
+            $tests = collect($groups)->pluck('class_level_id')->unique()->map(fn ($levelId) => TermExam::create([
+                'name' => 'Class Test', 'kind' => 'class_test', 'academic_year' => $year, 'class_level_id' => $levelId, 'full_marks' => 20,
+                'starts_on' => now()->addDays(5)->toDateString(), 'ends_on' => now()->addDays(14)->toDateString(),
+                'status' => 'draft', 'created_by' => $this->admin->id,
+            ]));
+            $this->examRoutines($tests, ['10:00', '11:00']);
         }
 
         foreach ($exams as [$exam, $sections, $complete]) {

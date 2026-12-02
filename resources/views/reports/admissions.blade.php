@@ -29,20 +29,20 @@
 </head>
 <body>
 <div class="header">
-  <h1>UniCore — {{ $title }}</h1>
-  <p>Year: {{ $year }} · Total: {{ $total }} · Generated {{ $generated_at }}</p>
+  <h1>@if (! empty($logo))<img src="{{ $logo }}" alt="" style="height: 9mm; vertical-align: middle; background: #fff; border-radius: 4px; padding: 1mm"> @endif{{ \App\Support\Institution::name() }} — {{ $title }}</h1>
+  <p>{{ __('Year: :a · Total: :b · Generated :c', ['a' => $year, 'b' => $total, 'c' => $generated_at]) }}</p>
 </div>
 <div class="content">
   <div class="summary">
-    <div class="stat-card"><div class="val">{{ $total }}</div><div class="lbl">Applications</div></div>
-    <div class="stat-card"><div class="val">{{ $admissions->whereIn('status',['accepted','enrolled'])->count() }}</div><div class="lbl">Accepted</div></div>
-    <div class="stat-card"><div class="val">{{ $admissions->where('status','enrolled')->count() }}</div><div class="lbl">Enrolled</div></div>
-    <div class="stat-card"><div class="val">{{ $admissions->where('status','rejected')->count() }}</div><div class="lbl">Rejected</div></div>
+    <div class="stat-card"><div class="val">{{ $total }}</div><div class="lbl">{{ __('Applications') }}</div></div>
+    <div class="stat-card"><div class="val">{{ $admissions->whereIn('status',['accepted','enrolled'])->count() }}</div><div class="lbl">{{ __('Accepted') }}</div></div>
+    <div class="stat-card"><div class="val">{{ $admissions->where('status','enrolled')->count() }}</div><div class="lbl">{{ __('Enrolled') }}</div></div>
+    <div class="stat-card"><div class="val">{{ $admissions->where('status','rejected')->count() }}</div><div class="lbl">{{ __('Rejected') }}</div></div>
   </div>
 
-  <h2>Applications List</h2>
+  <h2>{{ __('Applications List') }}</h2>
   <table>
-    <thead><tr><th>#</th><th>App No.</th><th>Name</th><th>Dept</th><th>HSC GPA</th><th>Merit</th><th>Status</th></tr></thead>
+    <thead><tr><th>#</th><th>{{ __('App No.') }}</th><th>{{ __('Name') }}</th><th>{{ __('Dept') }}</th><th>{{ __('HSC GPA') }}</th><th>{{ __('Merit') }}</th><th>{{ __('Status') }}</th></tr></thead>
     <tbody>
       @foreach($admissions->take(60) as $i => $a)
       <tr>
@@ -54,13 +54,13 @@
         <td>{{ $a->merit_score }}</td>
         <td>
           @php $cls = match($a->status) { 'accepted','enrolled'=>'badge-green','rejected'=>'badge-red','shortlisted'=>'badge-yellow',default=>'badge-blue' }; @endphp
-          <span class="badge {{ $cls }}">{{ ucfirst($a->status) }}</span>
+          <span class="badge {{ $cls }}">{{ __(ucfirst($a->status)) }}</span>
         </td>
       </tr>
       @endforeach
     </tbody>
   </table>
 </div>
-<div class="footer">UniCore University Information Management System · Confidential</div>
+<div class="footer">{{ \App\Support\Institution::name() }} · {{ __('Confidential') }} · {{ config('app.platform_name') }}</div>
 </body>
 </html>

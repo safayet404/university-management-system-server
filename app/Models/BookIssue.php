@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class BookIssue extends Model
 {
+    use \App\Models\Concerns\BelongsToInstitution;
     protected $fillable = [
         'library_book_id', 'library_member_id', 'issued_by', 'returned_to',
         'issue_date', 'due_date', 'return_date',

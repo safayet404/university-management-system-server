@@ -14,6 +14,7 @@ use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable
 {
+    use \App\Models\Concerns\BelongsToInstitution;
     use HasApiTokens, HasFactory, Notifiable, HasRoles, SoftDeletes, LogsActivity;
 
     protected $fillable = [
@@ -49,7 +50,14 @@ class User extends Authenticatable
         'is_online'         => 'boolean',
         'password'          => 'hashed',
         'must_change_password' => 'boolean',
+        'is_platform_admin' => 'boolean',
     ];
+
+    /** Platform admins run the whole platform and belong to no institution */
+    protected function ownsNoInstitution(): bool
+    {
+        return (bool) $this->is_platform_admin;
+    }
 
     // ── Activity log config ───────────────────────────────────
     public function getActivitylogOptions(): LogOptions
@@ -69,6 +77,26 @@ class User extends Authenticatable
     public function studentProfile()
     {
         return $this->hasOne(StudentProfile::class);
+    }
+
+    /** Students this guardian account looks after */
+    public function children()
+    {
+        return $this->belongsToMany(StudentProfile::class, 'guardian_students', 'guardian_user_id', 'student_profile_id')
+            ->withPivot('relation')->orderBy('student_profiles.id');
+    }
+
+    /** A student's own account, or a guardian of that student */
+    public function canViewStudent(int|string|null $studentProfileId): bool
+    {
+        if (! $studentProfileId) {
+            return false;
+        }
+        if ((int) $this->studentProfile?->id === (int) $studentProfileId) {
+            return true;
+        }
+
+        return $this->hasRole('guardian') && $this->children()->where('student_profiles.id', $studentProfileId)->exists();
     }
 
     public function facultyProfile()
@@ -114,6 +142,10 @@ class User extends Authenticatable
     // ── Helpers ───────────────────────────────────────────────
     public function getAvatarUrlAttribute()
     {
+        // Photos are kept in the database ("media:<token>")
+        if ($this->avatar && str_starts_with($this->avatar, 'media:')) {
+            return url('/api/media/' . substr($this->avatar, 6));
+        }
         if ($this->avatar && config('app.avatar_uploads')) {
             return asset('storage/' . $this->avatar);
         }

@@ -17,7 +17,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // exists:/unique: rules only look at the current institution's rows
+        $this->app->extend('validation.presence', fn ($verifier, $app) => new \App\Support\Tenancy\TenantPresenceVerifier($app['db']));
     }
 
     /**
@@ -56,13 +57,14 @@ class AppServiceProvider extends ServiceProvider
 
         // Reset links open the frontend, which posts the token back to the API
         ResetPassword::toMailUsing(function ($user, string $token) {
-            $url     = config('app.frontend_url') . '/reset-password?' . http_build_query(['token' => $token, 'email' => $user->email]);
+            $url     = config('app.frontend_url') . '/reset-password?' . http_build_query(['token' => $token, 'email' => $user->email, 'institution' => $user->institution?->slug]);
             $minutes = config('auth.passwords.users.expire');
+            $name    = $user->institution?->name ?? config('app.name');
 
             return (new MailMessage)
-                ->subject('Reset your ' . config('app.name') . ' password')
+                ->subject('Reset your ' . $name . ' password')
                 ->greeting("Hello {$user->name},")
-                ->line('We received a request to reset the password for your ' . config('app.name') . ' account.')
+                ->line('We received a request to reset the password for your ' . $name . ' account.')
                 ->action('Choose a new password', $url)
                 ->line("This link expires in {$minutes} minutes and can be used once.")
                 ->line('If you did not ask for this, you can ignore this email — your password will not change.');

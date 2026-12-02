@@ -36,7 +36,10 @@ class AdmissionController extends Controller
     {
         self::logVisit('admissions', 'list', 'visited', 'Visited admissions list');
 
-        $query = Admission::with(['program', 'department', 'reviewedBy', 'decidedBy'])->latest();
+        $query = Admission::with(['program', 'department', 'classLevel', 'reviewedBy', 'decidedBy'])->latest();
+        if (in_array($request->source, ['online', 'office'], true)) {
+            $query->where('source', $request->source);
+        }
 
         if ($request->filled('search')) {
             $s = $request->search;
@@ -67,7 +70,7 @@ class AdmissionController extends Controller
     // ── GET /api/admissions/{id} ──────────────────────────────
     public function show($id)
     {
-        $admission = Admission::with(['program', 'department', 'reviewedBy', 'decidedBy', 'studentProfile.user'])->findOrFail($id);
+        $admission = Admission::with(['program', 'department', 'classLevel', 'reviewedBy', 'decidedBy', 'studentProfile.user'])->findOrFail($id);
         self::logVisit('admissions', 'view', 'visited', "Viewed application: {$admission->application_number}", [], [], Admission::class, $admission->id);
         return response()->json(['success' => true, 'data' => $this->formatAdmission($admission, true)]);
     }
@@ -78,13 +81,14 @@ class AdmissionController extends Controller
         $request->validate([
             'first_name'    => 'required|string|max:100',
             'last_name'     => 'required|string|max:100',
-            'email'         => 'required|email|unique:admissions,email',
+            'email'         => [Rule::requiredIf(Institution::isUniversity()), 'nullable', 'email', 'unique:admissions,email'],
             'phone'         => 'nullable|string|max:20',
             'gender'        => 'nullable|in:male,female,other',
             'date_of_birth' => 'nullable|date',
             'program_id'    => 'nullable|exists:programs,id',
             'department_id' => [Rule::requiredIf(Institution::isUniversity()), 'nullable', 'exists:departments,id'],
-            'semester'      => 'required|string',
+            'semester'      => [Rule::requiredIf(Institution::isUniversity()), 'nullable', 'string'],
+            'class_level_id'=> 'nullable|exists:class_levels,id',
             'academic_year' => 'required|string',
             'ssc_gpa'       => 'nullable|numeric|min:0|max:5',
             'hsc_gpa'       => 'nullable|numeric|min:0|max:5',
@@ -182,7 +186,7 @@ class AdmissionController extends Controller
             if ($admission->student_profile_id) {
                 return 'Already enrolled as student.';
             }
-            if (User::withTrashed()->where('email', $admission->email)->exists()) {
+            if ($admission->email && User::withTrashed()->where('email', $admission->email)->exists()) {
                 return "An account already exists for {$admission->email}.";
             }
 
@@ -339,6 +343,9 @@ class AdmissionController extends Controller
             'student_profile_id' => $a->student_profile_id,
             'department'         => $a->department ? ['id' => $a->department->id, 'name' => $a->department->name, 'code' => $a->department->code] : null,
             'program'            => $a->program    ? ['id' => $a->program->id,    'name' => $a->program->name,    'code' => $a->program->code]    : null,
+            'class_level'        => $a->classLevel ? ['id' => $a->classLevel->id, 'name' => $a->classLevel->name] : null,
+            'source'             => $a->source ?? 'office',
+            'guardian_phone'     => $a->guardian_phone,
         ];
 
         if ($detailed) {

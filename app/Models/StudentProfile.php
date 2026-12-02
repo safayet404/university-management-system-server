@@ -9,6 +9,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
 
 class StudentProfile extends Model
 {
+    use \App\Models\Concerns\BelongsToInstitution;
     use SoftDeletes, LogsActivity;
 
     protected $fillable = [
@@ -52,6 +53,18 @@ class StudentProfile extends Model
     public function enrollments()
     {
         return $this->hasMany(Enrollment::class);
+    }
+
+    /** Sections and batches (schools and coaching centres) */
+    public function groupMembers()
+    {
+        return $this->hasMany(GroupMember::class);
+    }
+
+    /** Guardian accounts looking after this student */
+    public function guardians()
+    {
+        return $this->belongsToMany(User::class, 'guardian_students', 'student_profile_id', 'guardian_user_id')->withPivot('relation');
     }
 
     public function department()

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  body { font-family: DejaVu Sans, sans-serif; font-size: 11px; color: #1f2937; }
+  body { font-family: {{ $pdfFont ?? 'DejaVu Sans' }}, sans-serif; font-size: 11px; color: #1f2937; }
   .header { background: #4f46e5; color: white; padding: 20px 24px; margin-bottom: 20px; }
   .header h1 { font-size: 20px; font-weight: bold; }
   .header p  { font-size: 10px; opacity: 0.85; margin-top: 4px; }
@@ -28,21 +28,21 @@
 </head>
 <body>
 <div class="header">
-  <h1>UniCore — {{ $title }}</h1>
-  <p>Generated on {{ $generated_at }} by {{ $generated_by }}</p>
+  <h1>@if (! empty($logo))<img src="{{ $logo }}" alt="" style="height: 9mm; vertical-align: middle; background: #fff; border-radius: 4px; padding: 1mm"> @endif{{ \App\Support\Institution::name() }} — {{ $title }}</h1>
+  <p>{{ __('Generated on :a by :b', ['a' => $generated_at, 'b' => $generated_by]) }}</p>
 </div>
 <div class="content">
 
   <div class="summary">
-    <div class="stat-card"><div class="val">{{ $total }}</div><div class="lbl">Total Students</div></div>
-    <div class="stat-card"><div class="val">{{ $students->where('academic_status','regular')->count() }}</div><div class="lbl">Active</div></div>
-    <div class="stat-card"><div class="val">{{ $students->filter(fn($s)=>$s->user?->gender==='male')->count() }}</div><div class="lbl">Male</div></div>
-    <div class="stat-card"><div class="val">{{ $students->filter(fn($s)=>$s->user?->gender==='female')->count() }}</div><div class="lbl">Female</div></div>
+    <div class="stat-card"><div class="val">{{ $total }}</div><div class="lbl">{{ __('Total Students') }}</div></div>
+    <div class="stat-card"><div class="val">{{ $students->where('academic_status','regular')->count() }}</div><div class="lbl">{{ __('Active') }}</div></div>
+    <div class="stat-card"><div class="val">{{ $students->filter(fn($s)=>$s->user?->gender==='male')->count() }}</div><div class="lbl">{{ __('Male') }}</div></div>
+    <div class="stat-card"><div class="val">{{ $students->filter(fn($s)=>$s->user?->gender==='female')->count() }}</div><div class="lbl">{{ __('Female') }}</div></div>
   </div>
 
-  <h2>By Department</h2>
+  <h2>{{ __('By Department') }}</h2>
   <table>
-    <thead><tr><th>Department</th><th>Count</th></tr></thead>
+    <thead><tr><th>{{ __('Department') }}</th><th>{{ __('Count') }}</th></tr></thead>
     <tbody>
       @foreach($by_department as $row)
       <tr><td>{{ $row['name'] }}</td><td>{{ $row['count'] }}</td></tr>
@@ -50,10 +50,10 @@
     </tbody>
   </table>
 
-  <h2>Student List</h2>
+  <h2>{{ __('Student List') }}</h2>
   <table>
     <thead>
-      <tr><th>#</th><th>Student ID</th><th>Name</th><th>Dept</th><th>Program</th><th>Semester</th><th>CGPA</th><th>Status</th></tr>
+      <tr><th>#</th><th>{{ __('Student ID') }}</th><th>{{ __('Name') }}</th><th>{{ __('Dept') }}</th><th>{{ __('Program') }}</th><th>{{ __('Semester') }}</th><th>{{ __('CGPA') }}</th><th>{{ __('Status') }}</th></tr>
     </thead>
     <tbody>
       @foreach($students->take(50) as $i => $s)
@@ -71,6 +71,6 @@
     </tbody>
   </table>
 </div>
-<div class="footer">UniCore University Information Management System · Confidential</div>
+<div class="footer">{{ \App\Support\Institution::name() }} · {{ __('Confidential') }} · {{ config('app.platform_name') }}</div>
 </body>
 </html>
