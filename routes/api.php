@@ -265,7 +265,7 @@ Route::middleware(['auth:sanctum', UseUserInstitution::class, ReadOnlyDemo::clas
     });
 
     // Schools and coaching centres: class levels, sections/batches, subjects
-    Route::get('/class-levels', [StudentGroupController::class, 'levels'])->middleware('permission:classes.read');
+    Route::get('/class-levels', [StudentGroupController::class, 'levels'])->middleware('permission:classes.read|admissions.read');
     Route::get('/me/teaching-groups', [GroupAttendanceController::class, 'myGroups'])->middleware('permission:attendance.read');
     Route::prefix('student-groups')->group(function () {
         Route::get('/',                         [StudentGroupController::class, 'index'])->middleware('permission:classes.read');

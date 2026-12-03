@@ -80,6 +80,7 @@ class SchoolDemoSeeder extends Seeder
             $this->routines($groups);
         }
         $this->guardian($demoStudent, $groups);
+        $this->notices();
 
         $this->command?->info('✅ SchoolDemoSeeder: ' . count($groups) . ' ' . (Institution::isSchool() ? 'sections' : 'batches') . ' with attendance, exams and fees');
     }
@@ -129,14 +130,41 @@ class SchoolDemoSeeder extends Seeder
         ]);
     }
 
+    /** A teacher whose subject (specialization) this is, taking turns when there are several */
+    private function teacherFor(string $subject, int $turn = 0): ?int
+    {
+        $name = Str::after($subject, 'General ');
+        $match = $this->teachers->filter(fn ($t) => in_array($t->specialization, [$subject, $name], true))->values();
+
+        return $match->isEmpty() ? null : $match[$turn % $match->count()]->id;
+    }
+
+    /** A few notices on the notice board, one of them a popup */
+    private function notices(): void
+    {
+        $coaching = Institution::isCoaching();
+        $notices = [
+            ['Victory Day holiday', 'Classes are off on 16 December for Victory Day. Classes resume the next day as usual.', true, 2],
+            [$coaching ? 'Model Test 2 this week' : 'Annual Exam results', $coaching
+                ? 'Model Test 2 is held this week in each batch\'s usual class time. Bring your admit slip and a calculator.'
+                : 'Annual Exam marking is going on. Results and report cards will be published by the end of the month.', false, 5],
+            ['Monthly fee reminder', 'Please pay this month\'s fee by the 10th. You can pay in cash at the office or by bKash/Nagad.', false, 9],
+        ];
+        foreach ($notices as [$title, $body, $popup, $daysAgo]) {
+            \App\Models\Notice::create(['title' => $title, 'body' => $body, 'audience' => 'all', 'popup' => $popup,
+                'valid_from' => now()->subDays($daysAgo), 'valid_until' => now()->addDays(20), 'created_by' => $this->admin->id])
+                ->forceFill(['created_at' => now()->subDays($daysAgo)])->save();
+        }
+    }
+
     /** @return StudentGroup[] */
     private function schoolGroups(FacultyProfile $demoTeacher, StudentProfile $demoStudent, Collection $students): array
     {
         $year  = (string) now()->year;
         $plan  = [
             ['C6', 'A', null, $demoTeacher->id, 1200, 10],
-            ['C6', 'B', null, $this->teachers[0]->id, 1200, 8],
-            ['C9', 'A', 'science', $this->teachers[1]->id, 1500, 9],
+            ['C6', 'B', null, $this->teachers[min(2, $this->teachers->count() - 1)]->id, 1200, 8],
+            ['C9', 'A', 'science', $this->teachers[min(4, $this->teachers->count() - 1)]->id, 1500, 9],
         ];
         $pool   = $students->values();
         $groups = [];
@@ -154,7 +182,7 @@ class SchoolDemoSeeder extends Seeder
             foreach ($subjects->values() as $j => $subject) {
                 $teacher = Str::contains($subject->name, 'Mathematics') && ! Str::contains($subject->name, 'Higher')
                     ? $demoTeacher->id
-                    : $this->teachers[($i * 3 + $j) % $this->teachers->count()]->id;
+                    : ($this->teacherFor($subject->name, $i) ?? $this->teachers[($i * 3 + $j) % $this->teachers->count()]->id);
                 GroupSubject::create(['student_group_id' => $group->id, 'subject_id' => $subject->id, 'faculty_profile_id' => $teacher]);
             }
 
@@ -184,8 +212,8 @@ class SchoolDemoSeeder extends Seeder
         $subject = fn (string $name, string $code) => Subject::firstOrCreate(['code' => $code], ['name' => $name, 'full_marks' => 100, 'pass_marks' => 40]);
         $plan = [
             ["HSC {$year} Physics – Evening", [$subject('Physics', 'COA-PHY')], $demoTeacher->id, 1800, 'Sat, Mon, Wed · 5–7 pm', 12],
-            ["SSC {$year} Math & Science – Morning", [$subject('General Mathematics', 'COA-MAT'), $subject('General Science', 'COA-SCI')], $this->teachers[0]->id, 1500, 'Sun, Tue, Thu · 7–9 am', 10],
-            ['Engineering Admission Prep', [$subject('Physics', 'COA-PHY'), $subject('Chemistry', 'COA-CHE'), $subject('Higher Mathematics', 'COA-HMA')], $this->teachers[1]->id, 3000, 'Every day · 3–6 pm', 10],
+            ["SSC {$year} Math & Science – Morning", [$subject('General Mathematics', 'COA-MAT'), $subject('General Science', 'COA-SCI')], $this->teacherFor('Mathematics') ?? $this->teachers[0]->id, 1500, 'Sun, Tue, Thu · 7–9 am', 10],
+            ['Engineering Admission Prep', [$subject('Higher Mathematics', 'COA-HMA'), $subject('Physics', 'COA-PHY'), $subject('Chemistry', 'COA-CHE')], $this->teacherFor('Higher Mathematics') ?? $this->teachers[1]->id, 3000, 'Every day · 3–6 pm', 10],
         ];
 
         $pool   = $students->values();
@@ -197,8 +225,9 @@ class SchoolDemoSeeder extends Seeder
                 'ends_on' => now()->endOfYear()->toDateString(),
             ]);
             foreach ($subjects as $j => $s) {
-                GroupSubject::create(['student_group_id' => $group->id, 'subject_id' => $s->id,
-                    'faculty_profile_id' => $j === 0 ? $lead : $this->teachers[($i + $j + 2) % $this->teachers->count()]->id]);
+                $teacher = $j === 0 ? $lead : ($s->name === 'Physics' ? $demoTeacher->id
+                    : ($this->teacherFor($s->name) ?? $this->teachers[($i + $j + 2) % $this->teachers->count()]->id));
+                GroupSubject::create(['student_group_id' => $group->id, 'subject_id' => $s->id, 'faculty_profile_id' => $teacher]);
             }
 
             // Students may join several batches; the demo student joins two

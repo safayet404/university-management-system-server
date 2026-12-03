@@ -593,5 +593,9 @@
   "title": "শিরোনাম",
   "to": "প্রাপক",
   "to year": "যে বছরে",
-  "waived": "মওকুফ"
+  "waived": "মওকুফ",
+  "By Batch": "ব্যাচ অনুযায়ী",
+  "By Section": "সেকশন অনুযায়ী",
+  "Guardian Phone": "অভিভাবকের মোবাইল",
+  "Year: :a · Generated on :b by :c": "বছর: :a · তৈরি :b, :c"
 }

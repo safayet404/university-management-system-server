@@ -71,6 +71,12 @@ class FacultyProfile extends Model
         return $this->belongsTo(Department::class);
     }
 
+    /** Subjects taught in sections or batches (schools and coaching centres) */
+    public function groupSubjects()
+    {
+        return $this->hasMany(GroupSubject::class);
+    }
+
     public function scopeByDepartment($query, $deptId)
     {
         return $query->where('department_id', $deptId);

@@ -12,6 +12,11 @@ class AdmissionSeeder extends Seeder
 {
     public function run(): void
     {
+        if (! \App\Support\Institution::isUniversity()) {
+            $this->local();
+            return;
+        }
+
         $faker       = \Faker\Factory::create();
         $departments = Department::all();
         $semester    = 'Spring 2025';
@@ -77,5 +82,57 @@ class AdmissionSeeder extends Seeder
         }
 
         $this->command->info("✅ AdmissionSeeder: {$count} applications created");
+    }
+
+    /**
+     * Schools and coaching centres: parents apply for a class (as on the
+     * online form), mostly without email, with the previous school in remarks
+     */
+    private function local(): void
+    {
+        $coaching = \App\Support\Institution::isCoaching();
+        $levels = \App\Models\ClassLevel::whereIn('code', $coaching ? ['C8', 'C9', 'C10', 'C11', 'C12'] : ['PLAY', 'KG', 'C1', 'C6', 'C9'])->get()->values();
+        if ($levels->isEmpty()) {
+            return;
+        }
+        $statuses = ['applied', 'applied', 'applied', 'under_review', 'under_review', 'shortlisted', 'accepted', 'accepted', 'rejected'];
+        $schools  = ['Motijheel Govt. Boys\' High School', 'Ideal School and College', 'Viqarunnisa Noon School', 'Monipur High School', 'Dhanmondi Govt. Boys\' High School', 'Shaheed Bir Uttam Lt. Anwar Girls\' College'];
+        $year = (string) now()->year;
+        $count = 0;
+
+        for ($n = 1; $n <= 18; $n++) {
+            $gender = $n % 2 ? 'male' : 'female';
+            [$first, $last] = explode(' ', SchoolPeopleSeeder::name($gender, $n * 19 + 1), 2) + [1 => ''];
+            $level = $levels[$n % $levels->count()];
+            $age = $coaching ? 13 + $n % 5 : 4 + $level->sort_order;
+            $science = $level->has_streams ? ['Science', 'Science', 'Commerce', 'Arts'][$n % 4] : null;
+
+            Admission::create([
+                'application_number' => 'APP-' . $year . '-' . strtoupper(Str::random(6)),
+                'first_name'      => $first,
+                'last_name'       => $last,
+                'email'           => null,
+                'phone'           => null,
+                'gender'          => $gender,
+                'date_of_birth'   => now()->subYears($age)->subDays($n * 29)->toDateString(),
+                'nationality'     => 'Bangladeshi',
+                'religion'        => $n % 7 === 3 ? 'Hinduism' : 'Islam',
+                'blood_group'     => ['A+', 'B+', 'O+', 'AB+', 'B-'][$n % 5],
+                'present_address' => SchoolPeopleSeeder::address($n + 40),
+                'class_level_id'  => $level->id,
+                'hsc_group'       => $science,
+                'academic_year'   => $year,
+                'father_name'     => SchoolPeopleSeeder::name('male', $n * 7 + 4),
+                'father_occupation' => ['Businessman', 'Service holder', 'Teacher', 'Doctor', 'Farmer'][$n % 5],
+                'mother_name'     => SchoolPeopleSeeder::name('female', $n * 5 + 9),
+                'mother_occupation' => ['Housewife', 'Service holder', 'Teacher'][$n % 3],
+                'guardian_phone'  => '0191' . str_pad((string) (3000000 + $n * 137), 7, '0', STR_PAD_LEFT),
+                'remarks'         => $level->sort_order > 3 ? 'Previous school: ' . $schools[$n % count($schools)] : null,
+                'status'          => $statuses[$n % count($statuses)],
+            ])->forceFill(['source' => $n % 3 ? 'online' : 'office', 'created_at' => now()->subDays(30 - $n)])->save();
+            $count++;
+        }
+
+        $this->command?->info("✅ AdmissionSeeder: {$count} applications created");
     }
 }

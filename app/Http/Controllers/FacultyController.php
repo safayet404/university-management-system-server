@@ -23,7 +23,7 @@ class FacultyController extends Controller
     {
         self::logVisit('faculty', 'list', 'visited', 'Visited faculty list');
 
-        $query = FacultyProfile::with(['user', 'department'])->latest();
+        $query = FacultyProfile::with(['user', 'department', ...$this->teachingRelations()])->latest();
 
         if ($request->filled('search')) {
             $s = $request->search;
@@ -61,7 +61,7 @@ class FacultyController extends Controller
     // ── GET /api/faculty/{id} ─────────────────────────────────
     public function show($id)
     {
-        $faculty = FacultyProfile::with(['user', 'department'])->findOrFail($id);
+        $faculty = FacultyProfile::with(['user', 'department', ...$this->teachingRelations()])->findOrFail($id);
         self::logVisit('faculty', 'view', 'visited', "Viewed faculty: {$faculty->user->name}", [], [], FacultyProfile::class, $faculty->id);
         return response()->json(['success' => true, 'data' => $this->formatFaculty($faculty, true)]);
     }
@@ -132,7 +132,7 @@ class FacultyController extends Controller
             'email'              => 'sometimes|email|unique:users,email,' . $faculty->user_id,
             'phone'              => 'nullable|string|max:20',
             'gender'             => 'nullable|in:male,female,other',
-            'department_id'      => 'sometimes|exists:departments,id',
+            'department_id'      => ['sometimes', Rule::requiredIf(Institution::isUniversity()), 'nullable', 'exists:departments,id'],
             'designation'        => 'sometimes|string|max:100',
             'employment_type'    => 'nullable|in:full-time,part-time,visiting,adjunct',
             'employment_status'  => 'nullable|in:active,on-leave,resigned,retired',
@@ -218,6 +218,11 @@ class FacultyController extends Controller
     }
 
     // ── Helper ────────────────────────────────────────────────
+    private function teachingRelations(): array
+    {
+        return Institution::isUniversity() ? [] : ['groupSubjects.subject', 'groupSubjects.group.classLevel'];
+    }
+
     private function formatFaculty(FacultyProfile $f, bool $detailed = false): array
     {
         $data = [
@@ -241,6 +246,13 @@ class FacultyController extends Controller
             'citations_count'   => $f->citations_count,
             'h_index'           => $f->h_index,
         ];
+
+        // Schools and coaching centres: what they teach, and where
+        if (! Institution::isUniversity() && $f->relationLoaded('groupSubjects')) {
+            $groups = $f->groupSubjects->filter(fn ($gs) => $gs->group?->is_active);
+            $data['subjects'] = $groups->pluck('subject.name')->filter()->unique()->values();
+            $data['groups'] = $groups->map(fn ($gs) => $gs->group->display_name)->unique()->values();
+        }
 
         if ($detailed) {
             $data = array_merge($data, [

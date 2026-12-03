@@ -42,16 +42,21 @@
 
   <h2>{{ __('Applications List') }}</h2>
   <table>
-    <thead><tr><th>#</th><th>{{ __('App No.') }}</th><th>{{ __('Name') }}</th><th>{{ __('Dept') }}</th><th>{{ __('HSC GPA') }}</th><th>{{ __('Merit') }}</th><th>{{ __('Status') }}</th></tr></thead>
+    <thead><tr><th>#</th><th>{{ __('App No.') }}</th><th>{{ __('Name') }}</th>@if ($uni = \App\Support\Institution::isUniversity())<th>{{ __('Dept') }}</th><th>{{ __('HSC GPA') }}</th><th>{{ __('Merit') }}</th>@else<th>{{ __('Class') }}</th><th>{{ __('Guardian Phone') }}</th>@endif<th>{{ __('Status') }}</th></tr></thead>
     <tbody>
       @foreach($admissions->take(60) as $i => $a)
       <tr>
         <td>{{ $i+1 }}</td>
         <td>{{ $a->application_number }}</td>
         <td>{{ $a->first_name }} {{ $a->last_name }}</td>
+        @if ($uni)
         <td>{{ $a->department?->code }}</td>
         <td>{{ $a->hsc_gpa }}</td>
         <td>{{ $a->merit_score }}</td>
+        @else
+        <td>{{ __($a->classLevel?->name ?? '') }}</td>
+        <td>{{ $a->guardian_phone }}</td>
+        @endif
         <td>
           @php $cls = match($a->status) { 'accepted','enrolled'=>'badge-green','rejected'=>'badge-red','shortlisted'=>'badge-yellow',default=>'badge-blue' }; @endphp
           <span class="badge {{ $cls }}">{{ __(ucfirst($a->status)) }}</span>

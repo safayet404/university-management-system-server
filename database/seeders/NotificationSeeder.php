@@ -29,6 +29,24 @@ class NotificationSeeder extends Seeder
             ['type' => 'info',         'category' => 'general',      'title' => 'New Timetable Published',     'message' => 'The class timetable for Spring 2025 has been published.', 'action_url' => '/timetable', 'action_label' => 'View Timetable'],
         ];
 
+        if (! \App\Support\Institution::isUniversity()) {
+            $coaching = \App\Support\Institution::isCoaching();
+            $month = now()->format('F');
+            $templates = [
+                ['type' => 'success',      'category' => 'exam',       'title' => 'Results Published',        'message' => $coaching ? 'Model Test 1 results and merit lists are published for all batches.' : 'Half Yearly Exam results are published. Report cards are ready to print.', 'action_url' => '/term-exams', 'action_label' => 'View Results'],
+                ['type' => 'warning',      'category' => 'attendance', 'title' => 'Attendance Not Taken',     'message' => $coaching ? 'Attendance for the Engineering Admission Prep batch was not taken yesterday.' : 'Attendance for Class 6 – B was not taken yesterday.', 'action_url' => '/dashboard', 'action_label' => 'Open Dashboard'],
+                ['type' => 'info',         'category' => 'fee',        'title' => 'Monthly Fees Billed',      'message' => "{$month} fees have been billed for every " . ($coaching ? 'batch.' : 'section.'), 'action_url' => '/monthly-fees', 'action_label' => 'View Fees'],
+                ['type' => 'warning',      'category' => 'fee',        'title' => 'Fees Overdue',             'message' => 'Some students have not paid last month\'s fee yet.', 'action_url' => '/monthly-fees', 'action_label' => 'View Dues'],
+                ['type' => 'info',         'category' => 'admission',  'title' => 'New Admission Application', 'message' => 'A new application arrived from the online admission form.', 'action_url' => '/admissions', 'action_label' => 'View Application'],
+                ['type' => 'announcement', 'category' => 'general',    'title' => 'Victory Day Holiday',      'message' => 'Classes are off on 16 December for Victory Day.', 'action_url' => null, 'action_label' => null],
+                ['type' => 'announcement', 'category' => 'general',    'title' => 'Guardian Meeting',         'message' => 'Guardian meeting on Saturday at 10 am in the main hall.', 'action_url' => null, 'action_label' => null],
+                ['type' => 'info',         'category' => 'library',    'title' => 'Book Return Reminder',     'message' => 'The book "Physics (Class 9-10)" is due for return in 2 days.', 'action_url' => '/library', 'action_label' => 'View Books'],
+                ['type' => 'announcement', 'category' => 'system',     'title' => 'System Maintenance',       'message' => 'The system will be under maintenance on Friday 2:00 AM - 4:00 AM.', 'action_url' => null, 'action_label' => null],
+            ];
+            // Office staff and teachers, not students
+            $users = User::role(['super-admin', 'admin', 'faculty', 'accountant', 'admission-officer'])->orderBy('id')->take(15)->get();
+        }
+
         foreach ($users as $user) {
             // Give each user 4-8 random notifications
             $selected = collect($templates)->shuffle()->take(rand(4, 8));

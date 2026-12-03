@@ -42,8 +42,28 @@ class DatabaseSeeder extends Seeder
         }
     }
 
-    private function seedInstitution(): void
+    /** Demo data for the current institution (also used by `php artisan demo:reset`) */
+    public function seedInstitution(): void
     {
+        if (! Institution::isUniversity()) {
+            // Schools and coaching centres have no departments, programs, courses,
+            // enrollments, semesters or credit-based grades: their people, classes
+            // or batches, attendance, exams and monthly fees come from their own
+            // seeders (class levels and subjects came with InstitutionSetup::provision)
+            $this->call([
+                AdminSeeder::class,
+                UserSeeder::class,           // office staff
+                SchoolPeopleSeeder::class,   // teachers and students
+                SettingsSeeder::class,
+                AdmissionSeeder::class,
+                LibrarySeeder::class,
+                NotificationSeeder::class,
+                SchoolDemoSeeder::class,     // sections or batches, attendance, exams, fees, notices
+            ]);
+
+            return;
+        }
+
         $this->call([
             AdminSeeder::class,             // 1. admin users
             UserSeeder::class,              // 2. other users
@@ -64,11 +84,5 @@ class DatabaseSeeder extends Seeder
             SettingsSeeder::class,
             DemoAccountsSeeder::class,      // 17. full records for the demo student/faculty
         ]);
-
-        // Schools and coaching centres also get a full year of class data
-        // (class levels and subjects came with InstitutionSetup::provision)
-        if (! Institution::isUniversity()) {
-            $this->call([SchoolDemoSeeder::class]);
-        }
     }
 }

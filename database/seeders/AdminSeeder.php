@@ -87,6 +87,22 @@ class AdminSeeder extends Seeder
             ],
         ];
 
+        // Schools and coaching centres: Bangladeshi names, and teacher/student
+        // IDs in the style SchoolPeopleSeeder gives everyone else
+        if (! \App\Support\Institution::isUniversity()) {
+            $local = [
+                'superadmin@unicore.edu' => ['name' => 'Super Admin'],
+                'admin@unicore.edu'      => ['name' => 'Kamrul Hasan'],
+                'faculty@unicore.edu'    => ['name' => 'Rafiqul Islam', 'employee_id' => 'T-001'],
+                'student@unicore.edu'    => ['name' => 'Nusrat Jahan', 'student_id' => SchoolPeopleSeeder::studentId(1)],
+                'staff@unicore.edu'      => ['name' => 'Abdul Mannan'],
+                'librarian@unicore.edu'  => ['name' => 'Shirin Akter'],
+                'accountant@unicore.edu' => ['name' => 'Mizanur Rahman'],
+                'admission@unicore.edu'  => ['name' => 'Farzana Yasmin'],
+            ];
+            $users = array_map(fn ($u) => array_merge($u, $local[$u['email']] ?? []), $users);
+        }
+
         foreach ($users as $data) {
             $role = $data['role'];
             unset($data['role']);

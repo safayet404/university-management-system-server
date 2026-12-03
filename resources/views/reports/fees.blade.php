@@ -30,7 +30,7 @@
 <body>
 <div class="header">
   <h1>@if (! empty($logo))<img src="{{ $logo }}" alt="" style="height: 9mm; vertical-align: middle; background: #fff; border-radius: 4px; padding: 1mm"> @endif{{ \App\Support\Institution::name() }} — {{ $title }}</h1>
-  <p>{{ __('Semester: :a · Generated on :b by :c', ['a' => $semester, 'b' => $generated_at, 'c' => $generated_by]) }}</p>
+  <p>{{ __(\App\Support\Institution::isUniversity() ? 'Semester: :a · Generated on :b by :c' : 'Year: :a · Generated on :b by :c', ['a' => $semester, 'b' => $generated_at, 'c' => $generated_by]) }}</p>
 </div>
 <div class="content">
   <div class="summary">

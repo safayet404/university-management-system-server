@@ -55,6 +55,7 @@ class AdmissionController extends Controller
         if ($request->filled('status'))        $query->where('status', $request->status);
         if ($request->filled('department_id')) $query->where('department_id', $request->department_id);
         if ($request->filled('program_id'))    $query->where('program_id', $request->program_id);
+        if ($request->filled('class_level_id')) $query->where('class_level_id', $request->class_level_id);
         if ($request->filled('semester'))      $query->where('semester', $request->semester);
         if ($request->filled('hsc_group'))     $query->where('hsc_group', $request->hsc_group);
 
@@ -88,7 +89,7 @@ class AdmissionController extends Controller
             'program_id'    => 'nullable|exists:programs,id',
             'department_id' => [Rule::requiredIf(Institution::isUniversity()), 'nullable', 'exists:departments,id'],
             'semester'      => [Rule::requiredIf(Institution::isUniversity()), 'nullable', 'string'],
-            'class_level_id'=> 'nullable|exists:class_levels,id',
+            'class_level_id'=> [Rule::requiredIf(! Institution::isUniversity()), 'nullable', 'exists:class_levels,id'],
             'academic_year' => 'required|string',
             'ssc_gpa'       => 'nullable|numeric|min:0|max:5',
             'hsc_gpa'       => 'nullable|numeric|min:0|max:5',
@@ -105,7 +106,7 @@ class AdmissionController extends Controller
 
         self::logVisit('admissions', 'create', 'created', "Application created: {$admission->application_number}", [], [], Admission::class, $admission->id);
 
-        return response()->json(['success' => true, 'message' => 'Application submitted.', 'data' => $this->formatAdmission($admission->load(['program', 'department']))], 201);
+        return response()->json(['success' => true, 'message' => 'Application submitted.', 'data' => $this->formatAdmission($admission->load(['program', 'department', 'classLevel']))], 201);
     }
 
     // ── PUT /api/admissions/{id} ──────────────────────────────
@@ -254,6 +255,17 @@ class AdmissionController extends Controller
      */
     private function nextStudentId(Admission $admission): string
     {
+        // Schools and coaching centres have no departments or semesters: year and serial, 2026-0001
+        if (! \App\Support\Institution::isUniversity()) {
+            $year = date('Y');
+            $highest = StudentProfile::withTrashed()->where('student_id', 'like', "{$year}-%")->pluck('student_id')
+                ->merge(User::withTrashed()->where('student_id', 'like', "{$year}-%")->pluck('student_id'))
+                ->map(fn ($id) => (int) substr($id, strlen($year) + 1))
+                ->max() ?? 0;
+
+            return "{$year}-" . str_pad($highest + 1, 4, '0', STR_PAD_LEFT);
+        }
+
         $dept   = Department::lockForUpdate()->find($admission->department_id);
         $prefix = date('y') . (str_contains(strtolower($admission->semester), 'spring') ? 1 : 2);
         $code   = $dept?->code ?? 'GEN';

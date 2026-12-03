@@ -22,13 +22,20 @@ class UserSeeder extends Seeder
             'applicant'         => 3,
         ];
 
+        // Schools and coaching centres: teachers and students come from
+        // SchoolPeopleSeeder (with profiles); here only a few office staff
+        $local = ! \App\Support\Institution::isUniversity();
+        if ($local) {
+            $roles = ['staff' => 3, 'accountant' => 1, 'admission-officer' => 1];
+        }
+
         $counter = 100; // Start from 100 to avoid clash with AdminSeeder (001-008)
 
         foreach ($roles as $role => $count) {
             for ($i = 0; $i < $count; $i++) {
                 $gender    = $faker->randomElement(['male', 'female']);
                 $firstName = $gender === 'male' ? $faker->firstNameMale() : $faker->firstNameFemale();
-                $name      = $firstName . ' ' . $faker->lastName();
+                $name      = $local ? SchoolPeopleSeeder::name($gender, $counter) : $firstName . ' ' . $faker->lastName();
                 $isStudent  = $role === 'student';
                 $isApplicant = $role === 'applicant';
 
@@ -45,13 +52,13 @@ class UserSeeder extends Seeder
                     }
                 }
 
-                $email = strtolower(str_replace([' ', "'"], ['.', ''], $name)) . $counter . '@unicore.edu';
+                $email = strtolower(str_replace([' ', "'", '.'], ['.', '', ''], $name)) . $counter . '@unicore.edu';
                 // Ensure unique email
                 $emailCheck = $email;
                 $attempt = 0;
                 while (User::where('email', $emailCheck)->exists()) {
                     $attempt++;
-                    $emailCheck = strtolower(str_replace([' ', "'"], ['.', ''], $name)) . $counter . $attempt . '@unicore.edu';
+                    $emailCheck = strtolower(str_replace([' ', "'", '.'], ['.', '', ''], $name)) . $counter . $attempt . '@unicore.edu';
                 }
                 $email = $emailCheck;
 
@@ -62,7 +69,7 @@ class UserSeeder extends Seeder
                     'phone'         => '+880170' . str_pad($counter, 7, '0', STR_PAD_LEFT),
                     'gender'        => $gender,
                     'date_of_birth' => $faker->dateTimeBetween('-45 years', '-18 years')->format('Y-m-d'),
-                    'address'       => $faker->streetAddress(),
+                    'address'       => $local ? SchoolPeopleSeeder::address($counter) : $faker->streetAddress(),
                     'city'          => $faker->randomElement(['Dhaka', 'Chittagong', 'Sylhet', 'Rajshahi', 'Khulna']),
                     'country'       => 'Bangladesh',
                     'status'        => $faker->randomElement(['active', 'active', 'active', 'inactive']),

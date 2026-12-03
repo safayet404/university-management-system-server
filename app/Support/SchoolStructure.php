@@ -7,7 +7,8 @@ use App\Models\Subject;
 
 /**
  * Bangladeshi class levels (Play – Class 12) and a starting set of NCTB-style
- * subjects for the current institution. Schools add, rename or remove
+ * subjects for the current institution (a coaching centre gets the levels, for
+ * admissions, and a short list of subjects not tied to a class). Schools add, rename or remove
  * subjects afterwards. Safe to rerun.
  */
 class SchoolStructure
@@ -33,6 +34,11 @@ class SchoolStructure
                 'has_streams' => in_array($code, ['C9', 'C10', 'C11', 'C12'], true),
             ]);
 
+            // Coaching centres teach subjects across classes (see below), not a class's syllabus
+            if (Institution::isCoaching()) {
+                continue;
+            }
+
             foreach (self::subjectsFor($code) as $n => [$subject, $stream, $optional]) {
                 Subject::updateOrCreate(
                     ['code' => $code . '-' . self::CODES[$subject] . ($stream ? '-' . strtoupper($stream[0]) : '')],
@@ -41,7 +47,19 @@ class SchoolStructure
             }
         }
 
+        if (Institution::isCoaching()) {
+            foreach (self::COACHING_SUBJECTS as $n => [$code, $name]) {
+                Subject::firstOrCreate(['code' => $code], ['name' => $name, 'sort_order' => $n + 1, 'full_marks' => 100, 'pass_marks' => 40]);
+            }
+        }
     }
+
+    /** A coaching centre's starting subjects; batches pick from them */
+    private const COACHING_SUBJECTS = [
+        ['COA-BAN', 'Bangla'], ['COA-ENG', 'English'], ['COA-MAT', 'General Mathematics'], ['COA-HMA', 'Higher Mathematics'],
+        ['COA-SCI', 'General Science'], ['COA-PHY', 'Physics'], ['COA-CHE', 'Chemistry'], ['COA-BIO', 'Biology'],
+        ['COA-ICT', 'ICT'], ['COA-ACC', 'Accounting'],
+    ];
 
     /** Short, unique subject codes ("Bangla" and "Bangladesh and Global Studies" must not collide) */
     private const CODES = [

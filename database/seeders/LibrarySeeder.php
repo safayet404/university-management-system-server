@@ -42,6 +42,37 @@ class LibrarySeeder extends Seeder
             ['title' => 'A Brief History of Time',            'author' => 'Stephen Hawking',     'category' => 'reference', 'dept' => null,  'isbn' => '978-0553380163'],
         ];
 
+        // Schools and coaching centres: NCTB textbooks, guide and question books, story books
+        if (! \App\Support\Institution::isUniversity()) {
+            $bookData = \App\Support\Institution::isCoaching() ? [
+                ['title' => 'Physics (HSC) Part 1',                  'author' => 'Dr. Shahjahan Tapan',     'category' => 'textbook',  'dept' => null, 'isbn' => '978-984-8988-01-1'],
+                ['title' => 'Physics (HSC) Part 2',                  'author' => 'Dr. Shahjahan Tapan',     'category' => 'textbook',  'dept' => null, 'isbn' => '978-984-8988-02-8'],
+                ['title' => 'Chemistry (HSC) First Paper',           'author' => 'Dr. Hajari & Nag',        'category' => 'textbook',  'dept' => null, 'isbn' => '978-984-8988-03-5'],
+                ['title' => 'Higher Mathematics (HSC) First Paper',  'author' => 'S. U. Ahmed',             'category' => 'textbook',  'dept' => null, 'isbn' => '978-984-8988-04-2'],
+                ['title' => 'Engineering Admission Question Bank',   'author' => 'Pathshala Editorial Board','category' => 'reference', 'dept' => null, 'isbn' => '978-984-8988-05-9'],
+                ['title' => 'Medical Admission Question Bank',       'author' => 'Pathshala Editorial Board','category' => 'reference', 'dept' => null, 'isbn' => '978-984-8988-06-6'],
+                ['title' => 'SSC Test Papers (All Boards)',          'author' => 'Panjeree Publications',   'category' => 'reference', 'dept' => null, 'isbn' => '978-984-8988-07-3'],
+                ['title' => 'General Mathematics (Class 9-10)',      'author' => 'NCTB',                    'category' => 'textbook',  'dept' => null, 'isbn' => '978-984-8988-08-0'],
+                ['title' => 'Physics (Class 9-10)',                  'author' => 'NCTB',                    'category' => 'textbook',  'dept' => null, 'isbn' => '978-984-8988-09-7'],
+                ['title' => 'English Grammar and Composition',       'author' => 'Chowdhury & Hossain',     'category' => 'reference', 'dept' => null, 'isbn' => '978-984-8988-10-3'],
+                ['title' => 'Monthly Science Magazine – Bigyan Chinta', 'author' => 'Bigyan Chinta',        'category' => 'magazine',  'dept' => null, 'isbn' => '978-984-8988-11-0'],
+            ] : [
+                ['title' => 'Amar Boi (Class 1)',                    'author' => 'NCTB',                    'category' => 'textbook',  'dept' => null, 'isbn' => '978-984-8977-01-6'],
+                ['title' => 'English for Today (Class 6)',           'author' => 'NCTB',                    'category' => 'textbook',  'dept' => null, 'isbn' => '978-984-8977-02-3'],
+                ['title' => 'Mathematics (Class 6)',                 'author' => 'NCTB',                    'category' => 'textbook',  'dept' => null, 'isbn' => '978-984-8977-03-0'],
+                ['title' => 'Science (Class 7)',                     'author' => 'NCTB',                    'category' => 'textbook',  'dept' => null, 'isbn' => '978-984-8977-04-7'],
+                ['title' => 'Physics (Class 9-10)',                  'author' => 'NCTB',                    'category' => 'textbook',  'dept' => null, 'isbn' => '978-984-8977-05-4'],
+                ['title' => 'Chemistry (Class 9-10)',                'author' => 'NCTB',                    'category' => 'textbook',  'dept' => null, 'isbn' => '978-984-8977-06-1'],
+                ['title' => 'Bangladesh and Global Studies (Class 8)', 'author' => 'NCTB',                  'category' => 'textbook',  'dept' => null, 'isbn' => '978-984-8977-07-8'],
+                ['title' => 'Oxford Advanced Learner\'s Dictionary', 'author' => 'Oxford University Press', 'category' => 'reference', 'dept' => null, 'isbn' => '978-0194798488'],
+                ['title' => 'Bangla Academy Bangla Dictionary',      'author' => 'Bangla Academy',          'category' => 'reference', 'dept' => null, 'isbn' => '978-984-07-5000-3'],
+                ['title' => 'Thakurmar Jhuli',                       'author' => 'Dakshinaranjan Mitra Majumder', 'category' => 'fiction', 'dept' => null, 'isbn' => '978-984-8977-10-8'],
+                ['title' => 'Deepu Number Two',                      'author' => 'Muhammed Zafar Iqbal',    'category' => 'fiction',   'dept' => null, 'isbn' => '978-984-8977-11-5'],
+                ['title' => 'Feluda Samagra',                        'author' => 'Satyajit Ray',            'category' => 'fiction',   'dept' => null, 'isbn' => '978-984-8977-12-2'],
+                ['title' => 'Kishore Alo',                           'author' => 'Prothoma',                'category' => 'magazine',  'dept' => null, 'isbn' => '978-984-8977-13-9'],
+            ];
+        }
+
         $bookCount = 0;
         foreach ($bookData as $b) {
             $dept = $b['dept'] ? $departments->where('code', $b['dept'])->first() : null;
@@ -51,7 +82,7 @@ class LibrarySeeder extends Seeder
                 'title'            => $b['title'],
                 'author'           => $b['author'],
                 'isbn'             => $b['isbn'],
-                'publisher'        => $faker->company(),
+                'publisher'        => \App\Support\Institution::isUniversity() ? $faker->company() : ($b['author'] === 'NCTB' ? 'NCTB' : $faker->randomElement(['Anupam Prokashoni', 'Panjeree Publications', 'Prothoma Prokashon', 'Ananya'])),
                 'edition'          => $faker->randomElement(['1st', '2nd', '3rd', '4th', '5th']),
                 'publish_year'     => (string)$faker->numberBetween(2015, 2023),
                 'category'         => $b['category'],
@@ -66,7 +97,10 @@ class LibrarySeeder extends Seeder
         }
 
         // ── Members ──────────────────────────────────────────
-        $users   = User::take(15)->get();
+        $users   = \App\Support\Institution::isUniversity()
+            ? User::take(15)->get()
+            // Teachers and students borrow books at a school or coaching centre
+            : User::role('faculty')->orderBy('id')->take(5)->get()->merge(User::role('student')->orderBy('id')->take(10)->get());
         $memberCount = 0;
         foreach ($users as $user) {
             if (LibraryMember::where('user_id', $user->id)->exists()) continue;

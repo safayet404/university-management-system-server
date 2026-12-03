@@ -79,6 +79,53 @@ class SchoolDemoSeederTest extends TestCase
 
         Sanctum::actingAs(User::where('email', 'admin@unicore.edu')->first());
         $this->assertGreaterThan(0, $this->getJson('/api/fees/monthly')->assertOk()->json('data.totals.collected'));
+
+        // No university data: departments, courses, professors, publications, semesters
+        foreach (['departments', 'programs', 'courses', 'enrollments', 'timetable_slots', 'course_grades'] as $table) {
+            $this->assertSame(0, \DB::table($table)->count(), "{$table} should be empty at a coaching centre");
+        }
+        $this->assertSame(0, \App\Models\FacultyProfile::where(fn ($q) => $q->whereNotNull('department_id')->orWhere('publications_count', '>', 0)
+            ->orWhere('designation', 'like', '%Professor%')->orWhere('designation', 'like', '%Lecturer%'))->count());
+        $this->assertSame(0, User::where('name', 'like', 'Dr.%')->count());
+        $this->assertSame(0, \App\Models\StudentProfile::whereNotNull('semester')->orWhereNotNull('cgpa')->count());
+        $this->assertSame(0, \App\Models\Admission::whereNotNull('department_id')->orWhereNull('class_level_id')->count());
+        // Coaching subjects are not a class's syllabus
+        $this->assertSame(0, \App\Models\Subject::whereNotNull('class_level_id')->count());
+
+        // Teachers list says what each teacher teaches, and in which batch
+        $teachers = collect($this->getJson('/api/faculty?per_page=50')->assertOk()->json('data'));
+        $demo = $teachers->firstWhere('email', 'faculty@unicore.edu');
+        $this->assertContains('Physics', $demo['subjects']);
+        $this->assertContains("HSC " . now()->year . " Physics – Evening", $demo['groups']);
+
+        // Reports: students by batch, fees for the year, admissions by class
+        $this->assertCount(3, $this->getJson('/api/reports/students')->assertOk()->json('by_group'));
+        $this->assertGreaterThan(0, $this->getJson('/api/reports/fees')->assertOk()->json('summary.total_collected'));
+        $this->assertNotEmpty($this->getJson('/api/reports/admissions')->assertOk()->json('by_class'));
+        $this->get('/api/reports/pdf/students')->assertOk();
+    }
+
+    public function test_demo_reset_replaces_old_demo_data(): void
+    {
+        $this->useInstitutionType('coaching');
+        $this->seed();
+        $demo = \App\Models\Institution::where('slug', 'demo')->firstOrFail();
+        $this->useSeededDemo();
+        // Old university-style data left by an earlier seed
+        \App\Models\Department::create(['name' => 'Computer Science & Engineering', 'code' => 'CSE', 'status' => 'active']);
+        $before = User::count();
+
+        $this->artisan('demo:reset', ['institution' => 'demo', '--force' => true])->assertSuccessful();
+
+        \App\Support\Institution::set($demo);
+        $this->assertSame(0, \App\Models\Department::count());
+        $this->assertSame($before, User::count());
+        $this->assertSame(3, StudentGroup::count());
+        $this->postJson('/api/auth/login', ['login' => 'admin@unicore.edu', 'password' => 'password', 'institution' => 'demo'])->assertOk();
+
+        // Only demo institutions
+        $demo->update(['is_demo' => false]);
+        $this->artisan('demo:reset', ['institution' => 'demo', '--force' => true])->assertFailed();
     }
 
     /** The seeder fills its own demo institution */

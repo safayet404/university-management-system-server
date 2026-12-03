@@ -12,7 +12,10 @@ use App\Models\Exam;
 use App\Models\ExamResult;
 use App\Models\FeeInvoice;
 use App\Models\FeePayment;
+use App\Models\StudentGroup;
 use App\Models\StudentProfile;
+use App\Models\TermExam;
+use App\Support\Institution;
 use App\Models\User;
 use App\Support\PdfDocument;
 use App\Traits\LogsPageVisit;
@@ -28,6 +31,18 @@ class ReportController extends Controller
     public function overview()
     {
         self::logVisit('reports', 'overview', 'visited', 'Viewed reports overview');
+
+        if (! Institution::isUniversity()) {
+            return response()->json(['success' => true, 'data' => [
+                'students'     => StudentProfile::count(),
+                'faculty'      => \App\Models\FacultyProfile::count(),
+                'groups'       => StudentGroup::where('is_active', true)->count(),
+                'revenue'      => FeeInvoice::sum('paid_amount'),
+                'pending_fees' => FeeInvoice::whereIn('status', ['unpaid', 'overdue', 'partial'])->sum(DB::raw('amount - discount + fine - paid_amount')),
+                'admissions'   => Admission::whereYear('created_at', date('Y'))->count(),
+                'exams'        => TermExam::where('status', 'published')->count(),
+            ]]);
+        }
 
         return response()->json(['success' => true, 'data' => [
             'students'     => StudentProfile::count(),
@@ -45,6 +60,32 @@ class ReportController extends Controller
     public function students(Request $request)
     {
         self::logVisit('reports', 'students', 'visited', 'Viewed student report');
+
+        if (! Institution::isUniversity()) {
+            $students = $this->localStudents($request);
+            $gender = fn ($rows, $g) => $rows->filter(fn ($s) => $s->user?->gender === $g)->count();
+
+            return response()->json([
+                'success'  => true,
+                'summary'  => [
+                    'total'  => $students->count(),
+                    'active' => $students->where('academic_status', 'regular')->count(),
+                    'male'   => $gender($students, 'male'),
+                    'female' => $gender($students, 'female'),
+                ],
+                'by_group' => $this->byGroup($students)->map(fn ($g) => [
+                    'id' => $g['id'], 'name' => $g['name'], 'count' => $g['students']->count(),
+                    'male' => $gender($g['students'], 'male'), 'female' => $gender($g['students'], 'female'),
+                ])->values(),
+                'data'     => $students->take(50)->map(fn ($s) => [
+                    'student_id'     => $s->student_id,
+                    'name'           => $s->user?->name,
+                    'groups'         => $s->groupMembers->map(fn ($m) => $m->group?->display_name)->filter()->implode(', '),
+                    'guardian_phone' => $s->guardian_phone,
+                    'status'         => $s->academic_status,
+                ])->values(),
+            ]);
+        }
 
         $query = StudentProfile::with(['user', 'department', 'program'])
             ->withCount(['enrollments as active_enrollments' => fn($q) => $q->where('status', 'approved')]);
@@ -93,14 +134,14 @@ class ReportController extends Controller
         $semester    = $request->get('semester', AcademicTerm::current()['semester']);
         $academicYear= $request->get('academic_year', AcademicTerm::current()['academic_year']);
 
-        $invoices = FeeInvoice::where('semester', $semester)
-            ->where('academic_year', $academicYear)
-            ->get();
+        // Schools and coaching centres bill monthly: a calendar year, by due date
+        $scope = Institution::isUniversity()
+            ? fn ($q) => $q->where('semester', $semester)->where('academic_year', $academicYear)
+            : fn ($q) => $q->whereYear('due_date', (int) $request->get('year', date('Y')));
 
-        $payments = FeePayment::whereHas('invoice', fn($q) => $q
-            ->where('semester', $semester)
-            ->where('academic_year', $academicYear)
-        )->get();
+        $invoices = FeeInvoice::where($scope)->get();
+
+        $payments = FeePayment::whereHas('invoice', $scope)->get();
 
         // Amounts are net of discounts and include fines, matching what students are billed
         $net  = fn ($rows) => round($rows->sum(fn ($i) => $i->net_amount), 2);
@@ -114,7 +155,7 @@ class ReportController extends Controller
             'count'     => $g->count(),
         ])->values();
 
-        $byMonth = $payments->groupBy(fn($p) => $p->payment_date?->format('Y-m'))->map(fn($g, $month) => [
+        $byMonth = $payments->sortBy('payment_date')->groupBy(fn($p) => $p->payment_date?->format('Y-m'))->map(fn($g, $month) => [
             'month'     => $month,
             'collected' => $g->sum('amount'),
             'count'     => $g->count(),
@@ -245,8 +286,20 @@ class ReportController extends Controller
             'month' => $m, 'count' => $g->count(),
         ])->values();
 
+        // Schools and coaching centres: applicants apply for a class
+        $byClass = Institution::isUniversity() ? null : $admissions->load('classLevel')
+            ->sortBy(fn ($a) => $a->classLevel?->sort_order ?? 999)
+            ->groupBy('class_level_id')->map(fn ($g) => [
+                'class'    => $g->first()->classLevel?->name ?? '—',
+                'applied'  => $g->count(),
+                'accepted' => $g->whereIn('status', ['accepted', 'enrolled'])->count(),
+                'rejected' => $g->where('status', 'rejected')->count(),
+                'enrolled' => $g->where('status', 'enrolled')->count(),
+            ])->values();
+
         return response()->json([
             'success' => true,
+            'by_class' => $byClass,
             'summary' => [
                 'total'      => $admissions->count(),
                 'accepted'   => $admissions->whereIn('status', ['accepted', 'enrolled'])->count(),
@@ -285,8 +338,37 @@ class ReportController extends Controller
     }
 
     // ── Private helpers ───────────────────────────────────────
+
+    /** School and coaching students, with their current sections or batches */
+    private function localStudents(Request $request)
+    {
+        return StudentProfile::with(['user', 'groupMembers' => fn ($q) => $q->where('status', 'active')->with('group.classLevel')])
+            ->when($request->filled('student_group_id'), fn ($q) => $q->whereHas('groupMembers', fn ($m) => $m
+                ->where('status', 'active')->where('student_group_id', $request->student_group_id)))
+            ->when($request->filled('academic_status'), fn ($q) => $q->where('academic_status', $request->academic_status))
+            ->orderBy('student_id')
+            ->get();
+    }
+
+    /** Students per active section or batch (a student in two batches counts in both) */
+    private function byGroup($students)
+    {
+        return $students->flatMap(fn ($s) => $s->groupMembers->filter(fn ($m) => $m->group?->is_active)->map(fn ($m) => [$m->group, $s]))
+            ->groupBy(fn ($pair) => $pair[0]->id)
+            ->map(fn ($pairs) => ['id' => $pairs[0][0]->id, 'name' => $pairs[0][0]->display_name, 'students' => collect($pairs)->pluck(1)])
+            ->sortBy('name');
+    }
     private function getStudentReportData(Request $request): array
     {
+        if (! Institution::isUniversity()) {
+            $students = $this->localStudents($request);
+            return [
+                'students' => $students,
+                'total'    => $students->count(),
+                'by_group' => $this->byGroup($students)->map(fn ($g) => ['name' => $g['name'], 'count' => $g['students']->count()])->values(),
+            ];
+        }
+
         $students = StudentProfile::with(['user', 'department', 'program'])->get();
         return [
             'students'      => $students,
@@ -298,8 +380,10 @@ class ReportController extends Controller
     private function getFeeReportData(Request $request): array
     {
         $semester = $request->get('semester', AcademicTerm::current()['semester']);
-        $invoices = FeeInvoice::with('student.user')->where('semester', $semester)->get();
-        return ['invoices' => $invoices, 'semester' => $semester, 'total_invoiced' => $invoices->sum('amount'), 'total_collected' => $invoices->sum('paid_amount')];
+        $invoices = Institution::isUniversity()
+            ? FeeInvoice::with('student.user')->where('semester', $semester)->get()
+            : FeeInvoice::with('student.user')->whereYear('due_date', $year = (int) $request->get('year', date('Y')))->orderBy('due_date')->get();
+        return ['invoices' => $invoices, 'semester' => Institution::isUniversity() ? $semester : (string) $year, 'total_invoiced' => $invoices->sum('amount'), 'total_collected' => $invoices->sum('paid_amount')];
     }
 
     private function getAttendanceReportData(Request $request): array
@@ -320,7 +404,7 @@ class ReportController extends Controller
     private function getAdmissionReportData(Request $request): array
     {
         $year       = $request->get('year', date('Y'));
-        $admissions = Admission::with('department')->whereYear('created_at', $year)->get();
+        $admissions = Admission::with(['department', 'classLevel'])->whereYear('created_at', $year)->get();
         return ['admissions' => $admissions, 'year' => $year, 'total' => $admissions->count()];
     }
 }

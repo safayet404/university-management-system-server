@@ -40,11 +40,12 @@
     <div class="stat-card"><div class="val">{{ $students->filter(fn($s)=>$s->user?->gender==='female')->count() }}</div><div class="lbl">{{ __('Female') }}</div></div>
   </div>
 
-  <h2>{{ __('By Department') }}</h2>
+  @php $local = isset($by_group); $groupWord = \App\Support\Institution::isCoaching() ? __('Batch') : __('Section'); @endphp
+  <h2>{{ $local ? (\App\Support\Institution::isCoaching() ? __('By Batch') : __('By Section')) : __('By Department') }}</h2>
   <table>
-    <thead><tr><th>{{ __('Department') }}</th><th>{{ __('Count') }}</th></tr></thead>
+    <thead><tr><th>{{ $local ? $groupWord : __('Department') }}</th><th>{{ __('Count') }}</th></tr></thead>
     <tbody>
-      @foreach($by_department as $row)
+      @foreach($local ? $by_group : $by_department as $row)
       <tr><td>{{ $row['name'] }}</td><td>{{ $row['count'] }}</td></tr>
       @endforeach
     </tbody>
@@ -53,7 +54,11 @@
   <h2>{{ __('Student List') }}</h2>
   <table>
     <thead>
+      @if ($local)
+      <tr><th>#</th><th>{{ __('Student ID') }}</th><th>{{ __('Name') }}</th><th>{{ $groupWord }}</th><th>{{ __('Guardian Phone') }}</th><th>{{ __('Status') }}</th></tr>
+      @else
       <tr><th>#</th><th>{{ __('Student ID') }}</th><th>{{ __('Name') }}</th><th>{{ __('Dept') }}</th><th>{{ __('Program') }}</th><th>{{ __('Semester') }}</th><th>{{ __('CGPA') }}</th><th>{{ __('Status') }}</th></tr>
+      @endif
     </thead>
     <tbody>
       @foreach($students->take(50) as $i => $s)
@@ -61,11 +66,16 @@
         <td>{{ $i+1 }}</td>
         <td>{{ $s->student_id }}</td>
         <td>{{ $s->user?->name }}</td>
+        @if ($local)
+        <td>{{ $s->groupMembers->map(fn ($m) => $m->group?->display_name)->filter()->implode(', ') }}</td>
+        <td>{{ $s->guardian_phone }}</td>
+        @else
         <td>{{ $s->department?->code }}</td>
         <td>{{ $s->program?->code }}</td>
         <td>{{ $s->semester }}</td>
         <td>{{ $s->cgpa ?? '—' }}</td>
-        <td><span class="badge badge-green">{{ $s->academic_status }}</span></td>
+        @endif
+        <td><span class="badge badge-green">{{ __(ucfirst($s->academic_status)) }}</span></td>
       </tr>
       @endforeach
     </tbody>
